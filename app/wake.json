@@ -1,0 +1,108 @@
+{
+  "wake": [
+    "hey alex",
+    "hi alex",
+    "hello alex",
+    "okay alex",
+    "ok alex"
+  ],
+  "commands": {
+    "open notepad": [
+      "open notepad",
+      "notepad kholo",
+      "notepad open karo",
+      "notepad khol do"
+    ],
+    "open calculator": [
+      "open calculator",
+      "calculator kholo",
+      "calculator khol do",
+      "calculator open karo",
+      "calculator on karo"
+    ],
+    "open youtube": [
+      "open youtube",
+      "youtube kholo",
+      "youtube khol do"
+    ],
+    "youtube search": [
+      "youtube search",
+      "search youtube",
+      "youtube search karo",
+      "youtube search kar do"
+    ],
+    "open chrome": [
+      "open chrome",
+      "chrome kholo",
+      "chrome on karo",
+      "chrome open karo",
+      "chrome khol do",
+      "crome on karo",
+      "crome kholo"
+    ],
+    "scroll down": [
+      "scroll down",
+      "neeche karo"
+    ],
+    "scroll up": [
+      "scroll up",
+      "upar karo"
+    ],
+    "show numbers": [
+      "show numbers",
+      "numbers dikhao"
+    ],
+    "help": [
+      "what can you do",
+      "help",
+      "tum kya kar sakte ho"
+    ],
+    "sleep": [
+      "go to sleep",
+      "sleep mode"
+    ],
+    "stop": [
+      "stop",
+      "stop listening",
+      "ruko"
+    ],
+    "volume up": [
+      "volume up",
+      "increase volume",
+      "volume badhao",
+      "awaz badhao"
+    ],
+    "volume down": [
+      "volume down",
+      "decrease volume",
+      "volume kam karo",
+      "awaz kam karo"
+    ],
+    "mute": [
+      "mute",
+      "mute volume",
+      "volume mute karo",
+      "awaz band karo"
+    ],
+    "next track": [
+      "next track",
+      "next song",
+      "agla gana",
+      "agla gana lagao"
+    ],
+    "previous track": [
+      "previous track",
+      "previous song",
+      "pichla gana",
+      "pichla gana lagao"
+    ],
+    "play pause": [
+      "play pause",
+      "play music",
+      "pause music",
+      "gana chalao",
+      "gana roko",
+      "music pause karo"
+    ]
+  }
+}

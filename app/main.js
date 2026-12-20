@@ -1680,6 +1680,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           return point;
         };
         const access = mac ? platformAccess() : null;
+        const closeDeadline = setTimeout(() => { if (token === epoch) stop("Tab close timed out"); }, 2000);
         try {
           result = await closeTabs(s, {
             reader: tabReader || {
@@ -1710,8 +1711,10 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
             },
           });
         } finally {
+          clearTimeout(closeDeadline);
           access?.close();
         }
+        if (token !== epoch) throw Error("Cancelled");
         rememberAction(result);
         inspectNext();
         break;
@@ -2902,6 +2905,7 @@ function directOpen(text) {
   return local(jiwa.splitCommand(text)[0], config.language)?.action === "open";
 }
 async function run(input, after) {
+  if (process.platform === "win32" && /^(?:close spotify|spotify close|spotify band karo|spotify band kar|spotify close karo)[.!?]?$/i.test(input.trim())) { const {execFile}=require("node:child_process"); await new Promise((resolve,reject)=>execFile("powershell.exe",["-NoProfile","-NonInteractive","-Command"," $targets=@(Get-Process -Name Spotify -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0); foreach($target in $targets){ if(-not $target.CloseMainWindow()){exit 1} }; Start-Sleep -Milliseconds 350; if(@(Get-Process -Name Spotify -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0).Count -gt 0){exit 1}"],{windowsHide:true},e=>e?reject(e):resolve())); return; }
   if (process.platform === "win32") refreshApplications();
   if (after === undefined) {
     if (queueFollowUp(input)) return;
@@ -3378,8 +3382,8 @@ else
       if (startedAtLogin && waylandOnly) return;
       if (!waylandOnly) {
         hub = jiwa.start({
-          wakeAllowed: () => config.onboarded && config.wakeEnabled !== false && config.voice !== false,
-          saveWake: (enabled) => write({ ...config, wakeEnabled: enabled }),
+          wakeAllowed: () => config.wakeEnabled === true && config.voice !== false && (config.onboarded === true || config.localWakeConsent === true),
+          saveWake: (enabled) => write({ ...config, wakeEnabled: enabled, localWakeConsent: enabled === true }),
           hidden: startedAtLogin,
           trayOnly: process.platform === "win32" && config.show === "bar",
           toggleBar: () => toggle(true),
@@ -3462,7 +3466,7 @@ else
             await show();
             ui("open", page === "ai" && !configured() ? "switch" : page);
           },
-          reusePage,
+          reusePage, closeYoutube: async () => { if(process.platform!=="win32")return false;return await new Promise(resolve=>require("node:child_process").execFile("powershell.exe",["-NoProfile","-File",require("node:path").join(__dirname,"close-youtube.ps1")],{windowsHide:true,timeout:8000},(err,out)=>{try{resolve(!err&&JSON.parse(out).ok===true);}catch{resolve(false);}})); },
           dropChain,
           queueFollowUp,
           directOpen,
@@ -3520,7 +3524,7 @@ else
           hub.notify("sync");
         });
         scheduleUpdates();
-        if (!config.onboarded) setup.open(config.setupStep || "welcome");
+        // AlexAI dashboard owns authentication; no legacy startup wizard.
         return;
       }
       if (!waylandOnly && !config.onboarded)

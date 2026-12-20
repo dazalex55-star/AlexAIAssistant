@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),{intent}=require('./app/media-intent');
+const cases={'please play Kesariya on YouTube':'Kesariya','mujhe Arijit ka gaana suna do':'Arijit ka gaana','YouTube pe Scout ka video chalao':'Scout ka video','Alfaaz ka karaoke laga do':'Alfaaz ka karaoke','Hey Ani, zara YouTube par Kesariya baja do':'Kesariya','Hey Alex play Nights by Frank Ocean':'Nights by Frank Ocean','play Please Please Please':'Please Please Please','play safe song':'sad song','mujhe Pehla Pehla Pyaar sunaao':'Pehla Pehla Pyaar','Scout ka video YouTube pe chala do':'Scout ka video','play Safe and Sound':'Safe and Sound'};
+for(const [input,q] of Object.entries(cases))assert.equal(intent(input,true)?.query,q,input);
+assert.equal(intent('play Kesariya',false),undefined);
+assert.equal(intent('Hey Alex play Kesariya',false).query,'Kesariya');
+assert.equal(intent('YouTube pe dusra video chalao',true).selection,'second');
+assert.equal(intent('gaana change karo',true).control,'next track');
+assert.equal(intent('please play music',true).control,'resume');
+assert.equal(intent('YouTube pe Scout ka video chalao',true).provider,'youtube');
+assert.equal(intent('open spotify',true),undefined);
+console.log('18 media checks PASS');

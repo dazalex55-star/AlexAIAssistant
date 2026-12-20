@@ -39,7 +39,8 @@
     "files": [
       "app/**",
       "assets/**",
-      "!node_modules/@tesseract.js-data/eng/4.0.0/**"
+      "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+      "!app/**/__pycache__/**"
     ],
     "npmRebuild": false,
     "mac": {
@@ -61,7 +62,8 @@
         "assets/**",
         "!node_modules/@tesseract.js-data/eng/4.0.0/**",
         "!node_modules/@koromix/koffi-win32-*/**",
-        "!node_modules/@koromix/koffi-linux-*/**"
+        "!node_modules/@koromix/koffi-linux-*/**",
+        "!app/**/__pycache__/**"
       ]
     },
     "win": {
@@ -74,11 +76,15 @@
         "assets/**",
         "!node_modules/@tesseract.js-data/eng/4.0.0/**",
         "!node_modules/@koromix/koffi-darwin-*/**",
-        "!node_modules/@koromix/koffi-linux-*/**"
+        "!node_modules/@koromix/koffi-linux-*/**",
+        "!app/**/__pycache__/**"
       ],
       "asarUnpack": [
         "app/*.ps1",
-        "app/wake.json"
+        "app/wake.json",
+        "app/wake-whisper.py",
+        "app/*.py",
+        "app/vocabulary.json"
       ]
     },
     "icon": "assets/icon.png",
@@ -98,7 +104,8 @@
         "assets/**",
         "!node_modules/@tesseract.js-data/eng/4.0.0/**",
         "!node_modules/koffi/**",
-        "!node_modules/@koromix/**"
+        "!node_modules/@koromix/**",
+        "!app/**/__pycache__/**"
       ],
       "extraResources": [
         "packaging/omarchy/opensky.lua",

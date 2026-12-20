@@ -86,6 +86,7 @@ function start(adapter) {
     ...adapter.state(),
     theme: nativeTheme.themeSource,
     wake: wakeState,
+    persona,
     sound,
     // Hey Alex, dictation and spoken replies use Windows speech.
     windows,
@@ -116,12 +117,11 @@ function start(adapter) {
     const { SystemRoot, APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, PATH } =
       process.env;
     const child = (listener = spawn(
-      path.join(SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"),
-      ["-NoProfile", "-NonInteractive", "-File", script("wake.ps1")],
+       "E:/AlexAI/WakeEngine/Scripts/python.exe", ["-u", script("wake-stream.py")],
       {
-        env: { SystemRoot, APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, PATH },
+        env: { ...process.env, PYTHONUTF8: "1" },
         windowsHide: true,
-        stdio: ["ignore", "pipe", "ignore"],
+        stdio: ["ignore", "pipe", "pipe"],
       },
     ));
     wakeState = "starting";
@@ -131,24 +131,33 @@ function start(adapter) {
         disableWake();
         notify(
           "error",
-          "Check microphone permission and Windows English (US) speech.",
+          "Streaming engine unavailable. Check microphone and model files.",
         );
       }
     };
-    child.on("error", failed);
+    child.stderr?.on("data", b => console.error("[Alex voice]", String(b))); child.on("error", e => { console.error(e); failed(); });
     child.on("exit", failed);
     require("node:readline")
       .createInterface({ input: child.stdout })
       .on("line", async (line) => {
         if (listener !== child) return;
+        if (line.startsWith("TRANSCRIPT ")) {
+          if (!w.isDestroyed()) w.webContents.send("jiwa:transcript","LOCAL_HEARD "+line.slice(11,191));
+          return;
+        } if (line.startsWith("MICERROR ")) { if (!w.isDestroyed()) w.webContents.send("jiwa:transcript", line); return; }
         const standby = () => {
-          wakeState = cloud ? "armed" : "standby";
+          wakeState = "standby";
           notify(
             "wake",
-            cloud ? "Say Hey Alex to start AI voice" : "Say Hey Alex to wake",
+            "Say Hey "+(persona==="ani"?"Ani":"Alex")+" to wake",
           );
         };
-        if (line === "READY") {
+        if(line.startsWith("MICLEVEL ")){
+          if(!w.isDestroyed())w.webContents.send("jiwa:transcript",line.trim());
+          return;
+        }
+        if (line.startsWith("ENGINE ")) { console.log(line); return; }
+        if (line.trim() === "READY" || line.trim() === "[Alex voice] microphone READY") { console.log("[Alex voice] microphone READY");
           standby();
           return;
         }
@@ -163,14 +172,33 @@ function start(adapter) {
           return;
         }
         if (!line.startsWith("HEARD ")) return;
-        const cmd = session.hear(line.slice(6), Date.now(), cloud);
+        const named = line.slice(6).match(/^(?:hey|hi|hello|okay|ok) (alex|ani)\b/i);
+        if(named && named[1].toLowerCase() !== persona) return;
+        if (!/^(?:hey|hi|hello|okay|ok) (?:alex|ani)\b/i.test(line.slice(6)) && Date.now() >= session.until && !(speaker && /^(stop|stop speaking|chup ho jao|bas karo)$/i.test(line.slice(6).trim()))) return; notify("wake", "Mic heard: " + line.slice(6));
+        const raw = line.slice(6).trim();
+        const request=raw.replace(/^(?:hey|hi|hello|okay|ok) (?:alex|ani)\s*/i,"");
+        if(!pending && !openingPage && /^(?:note likho|take a note)\s+|weather|aaj ki news sunao|news batao|latest news|^delete note$|^note delete karo$|^study hub/i.test(request)){
+          pending=true;try{if(/^(?:delete note|note delete karo)$/i.test(request)){w.webContents.send("jiwa:transcript","NOTE_DELETE");speakReply("Select a note and confirm deletion.",true);}else if(/^(?:note likho|take a note)\s+/i.test(request)){w.webContents.send("jiwa:transcript","NOTE_SAVE "+request.replace(/^(?:note likho|take a note)\s+/i,""));speakReply("Note saved locally",true);}
+          else if(/weather/i.test(request)){const d=await require("./alex-cloud").weather("Silchar");speakReply("Silchar: "+d.temperature_2m+" degrees Celsius, humidity "+d.relative_humidity_2m+" percent.",true);}
+          else if(/news/i.test(request)){const result=await require("./alex-news").readout("both",/batao|sunao|aaj/i.test(request)?"hi":"en");speakReply(result.speech,true);}
+          else{const d=await require("./alex-cloud").cloud("/chat",{message:"Study tutor: "+request});speakReply(d.answer,true);}}catch(e){notify("error",e.message);}finally{pending=false;}return;
+        }
+
+        if(speaker){
+          if(!require("./interrupt-reply")(speaker,raw))return;
+          speaker=null;
+          if(/^(?:(?:hey|hi|hello|okay|ok) (?:alex|ani) )?(?:stop|stop speaking|chup ho jao|bas karo)$/i.test(raw)){
+            notify("wake","Speech stopped");return;
+          }
+        }
+         if(!pending && !openingPage && showLocalHelp(raw)) return; const sw=raw.match(/^(?:hey (?:alex|ani) )?switch to (alex|ani)$/i); if(sw && (/^hey /i.test(raw)||Date.now()<session.until)){setPersona(sw[1].toLowerCase());speakReply("Hello, I am "+persona,true);return;} const media=require("./media-intent").intent(raw,Date.now()<session.until); if(media&&!pending&&!openingPage&&!speaker){pending=true;try{session.until=Date.now()+30000;if(media.query){media.query=musicWords.correct(media.query);{try{const ids=await require("./media-results").results(media.query);if(!ids.length)throw Error("No videos");mediaIds=ids;mediaIndex=0;if(!w.isDestroyed())w.webContents.send("jiwa:transcript","MEDIA_VIDEO "+ids[0]);notify("wake","Loading video: "+media.query);}catch{await web("YouTube par "+media.query);}}notify("wake","Media requested: "+media.query);speakReply("Searching YouTube for "+media.query,true);}else if(["resume","pause","play pause"].includes(media.control)){const result=await mediaAction(media.control==="play pause"?"toggle":media.control);notify(result.ok?"done":"error",result.ok?"Playback command sent":"No active media session");}else if(media.selection || (media.control==="next track" && mediaIds.length)){const index=media.selection?["first","second","third","fourth","fifth"].findIndex(x=>media.selection.toLowerCase().includes(x)):mediaIndex+1;if(index<0||index>=mediaIds.length){notify("error","Requested video not found. Search again.");}else{const url="https://www.youtube.com/watch?v="+mediaIds[index];if(!w.isDestroyed())w.webContents.send("jiwa:transcript","MEDIA_VIDEO "+mediaIds[index]);mediaIndex=index;notify("wake","Loading video "+(index+1));}}else if(media.control){await submitCommand(media.control);}}catch(e){notify("error",e.message);}finally{pending=false;}return;} const cmd = session.hear(raw, Date.now(), false); if (!cmd && !pending && !openingPage) { const question = session.question(raw); if (question) { pending = true; try { const c = require("./alex-cloud"); const d = await c.cloud("/chat", {message:question.slice(0,4000)}); if (!w.isDestroyed()) w.webContents.send("jiwa:transcript", "TRANSCRIPT " + d.answer); speakReply(d.answer,true); } catch(e) { notify("error",e.message); } finally { pending=false; } return; } }
         if (!cmd) return;
         if (cmd === "stop") {
           chime("off");
           halt();
           return;
         }
-        const startLive = cloud && cmd === "wake";
+        const startLive = false;
         clearTimeout(idle);
         if (cmd === "sleep") {
           chime("off");
@@ -179,7 +207,7 @@ function start(adapter) {
           return;
         }
         chime("on");
-        wakeState = cloud ? "armed" : "awake";
+        wakeState = "awake";
         idle = setTimeout(standby, 30000);
         if (cmd === "help") {
           notify(
@@ -188,11 +216,12 @@ function start(adapter) {
           );
           return;
         }
-        if (cmd === "wake" && !cloud) {
+        if (cmd === "wake") {
+          if(!w.isDestroyed())w.webContents.send("jiwa:transcript","ARMED_LOCAL");
           notify("wake", "Listening for commands for 30 seconds");
           return;
         }
-        if (pending || openingPage || adapter.state().active) {
+        if (pending || openingPage) {
           notify("wake", "Busy. Repeat when ready.");
           return;
         }
@@ -206,6 +235,8 @@ function start(adapter) {
           );
         } else notify("wake", "Heard · " + cmd);
         try {
+          if (cmd === "close youtube") { const embedded=closeEmbedded();const external=await adapter.closeYoutube?.();const ok=embedded||external; const msg=ok?"YouTube close command sent.":"I could not find the active YouTube tab."; notify(ok?"done":"error",msg); speakReply(msg,true); return; }
+          if (cmd === "close spotify") { await submitCommand(cmd); return; }
           if (cmd === "youtube search") {
             disableWake();
             show();
@@ -218,20 +249,8 @@ function start(adapter) {
             await web(cmd);
             return;
           }
-          if (w.isFocused()) w.minimize();
-          await new Promise((r) => setTimeout(r, 400));
-          if (
-            token !== generation ||
-            w.isDestroyed() ||
-            adapter.state().active ||
-            (!startLive && listener !== child) ||
-            (startLive && !adapter.state().direct)
-          )
-            return;
-          await adapter.dispatch(
-            startLive ? "voice" : "send",
-            startLive ? "" : cmd,
-          );
+          if (token !== generation || w.isDestroyed() || listener !== child) return;
+          await submitCommand(cmd);
         } catch {
           notify("error", "Command interrupted");
         } finally {
@@ -273,17 +292,31 @@ function start(adapter) {
     fade,
     speaker,
     speak = false;
-  function speakReply(text) {
-    if (!speak || listener || dictation || adapter.state().voice || !text)
+  function showLocalHelp(text) {
+    const answer=require("./alex-local-support")(text);
+    if(!answer || w.isDestroyed()) return false;
+    w.webContents.send("jiwa:transcript","TRANSCRIPT "+answer);
+    notify("done",answer);
+    speakReply(answer,true);
+    return true;
+  }
+  async function submitCommand(text) { const feedback = /^open /i.test(text) ? "Opening " + text.slice(5) + "..." : /^close /i.test(text) ? "Closing " + text.slice(6) + "..." : "Running: " + text; notify("route", feedback); if (!w.isDestroyed()) w.webContents.send("jiwa:transcript", "TRANSCRIPT " + feedback); const action = {"play pause":"toggle","next track":"next","previous track":"previous"}[text]; if(action){const result=await mediaAction(action);notify(result.ok?"done":"error",result.ok?"Media action completed":"Media action unavailable");return;} await adapter.dispatch("send", text); if (/^(open|close) /i.test(text)) speakReply(feedback, true); }
+  const musicWords=require("./music-words").create("E:/AlexAI/music-words.txt");
+  let mediaIds=[], mediaIndex=0;
+  function closeEmbedded(){
+    if(!mediaIds.length||w.isDestroyed())return false;
+    mediaIds=[];mediaIndex=0;w.webContents.send("jiwa:transcript","MEDIA_CLOSE");return true;
+  }
+  let persona = "alex"; function setPersona(value) { persona=value==="ani"?"ani":"alex"; if(!w.isDestroyed())w.webContents.send("jiwa:transcript","PERSONA "+persona); return persona; } function speakReply(text, force = false) {
+    if ((!force && (!speak || listener)) || dictation || adapter.state().voice || !text)
       return;
     if (speaker) speaker.kill();
     const { SystemRoot, APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, PATH } =
       process.env;
     const p = (speaker = spawn(
-      path.join(SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"),
-      ["-NoProfile", "-NonInteractive", "-File", script("speak.ps1")],
+      "E:/AlexAI/WakeEngine/Scripts/python.exe", ["-u", script("speak-neural.py")],
       {
-        env: { SystemRoot, APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, PATH },
+        env: { ...process.env, ALEX_PERSONA: persona },
         windowsHide: true,
         stdio: ["pipe", "ignore", "ignore"],
       },
@@ -502,6 +535,7 @@ function start(adapter) {
   }
   let lastSite,
     expires = 0;
+  function mediaAction(action,global=false){if(!global && mediaIds.length && ["resume","pause","toggle","next","previous"].includes(action)&&!w.isDestroyed()){w.webContents.send("jiwa:transcript","MEDIA_CONTROL "+action);return Promise.resolve({ok:true});}return new Promise(resolve=>require("node:child_process").execFile("powershell.exe",["-NoProfile","-File",script("media-session.ps1"),"-Action",action],{windowsHide:true,timeout:6000},(err,out)=>{try{resolve(err?{ok:false}:JSON.parse(out));}catch{resolve({ok:false});}}));}
   async function web(text, chained = false) {
     const dest = search(text, Date.now() < expires ? lastSite : undefined);
     if (!dest) return false;
@@ -554,7 +588,29 @@ function start(adapter) {
       e.senderFrame !== w.webContents.mainFrame
     )
       return;
-    if (op === "state") return state();
+    if(op==="alex-news"){try{const result=await require("./alex-news").readout(data?.region||data,data?.language||"en");speakReply(result.speech,true);return result;}catch(e){return {error:e.message};}}
+    if(op==="alex-chat"){const answer=require("./alex-local-support")(data);if(answer){speakReply(answer,true);return {answer};}}
+    if(op==="music-words-read")return musicWords.read();
+    if(op==="music-words-save")return musicWords.save(data);
+    if(op==="music-words-preview")return musicWords.correct(String(data).slice(0,200));
+    if(op==="yt-search"){
+      if(typeof data!=="string"||!data.trim()||data.length>200)return {};
+      const ids=await require("./media-results").results(musicWords.correct(data.trim()));
+      if(!ids.length)return {};
+      mediaIds=ids;mediaIndex=0;return {id:ids[0]};
+    }
+    if(op==="yt-release"){mediaIds=[];mediaIndex=0;return;}
+    if(op==="yt-current"){
+      if(typeof data==="string"&&/^[A-Za-z0-9_-]{11}$/.test(data)&&mediaIds[mediaIndex]!==data){mediaIds=[data];mediaIndex=0}
+      return;
+    }
+    if(op==="yt-step"){
+      if(![1,-1].includes(data)||!mediaIds[mediaIndex+data])return {};
+      mediaIndex+=data;return {id:mediaIds[mediaIndex]};
+    }
+    if(op==="alex-media-action"){if(!["resume","pause","next","previous","toggle","volumeup","volumedown"].includes(data))return {ok:false};return await mediaAction(data,true);} if(op==="alex-media-state"){return await new Promise(resolve=>require("node:child_process").execFile("powershell.exe",["-NoProfile","-File",script("media-session.ps1")],{windowsHide:true,timeout:10000,maxBuffer:4*1024*1024,encoding:"utf8"},(err,out)=>{try{resolve(err?{available:false}:JSON.parse(out));}catch{resolve({available:false});}}));} if(op==="alex-close-youtube"){try{const embedded=closeEmbedded();const external=await adapter.closeYoutube?.();const ok=embedded||external;show();return {ok:!!ok,message:ok?"Close command sent":"YouTube tab not found"};}catch(e){return {message:e.message};}} if(op==="alex-persona"){setPersona(data);return state();} if (op === "alex-auth" || op === "alex-chat" || op === "alex-weather" || op === "alex-devices" || op === "alex-control" || op === "alex-logout") { const c=require("./alex-cloud"); try { if(op==="alex-auth") return await c.auth(data.email,data.password,!!data.signup); if(op==="alex-logout"){c.logout();return {ok:true};} if(op==="alex-weather")return await c.weather(String(data).slice(0,100)); if(op==="alex-devices")return await c.cloud("/devices"); if(op==="alex-control")return await c.cloud("/devices/control",data); const d=await c.cloud("/chat",{message:String(data).slice(0,4000)}); speakReply(d.answer,true);return d; }catch(e){return {error:e.message};} }
+      if (op === "enable-local-mic") { if(!listener){adapter.saveWake?.(true);enableWake(false);}return state(); }
+      if (op === "state") return state();
     if (
       [
         "chooseFile",
@@ -618,6 +674,15 @@ function start(adapter) {
         /^(stop|ruko|रुको)$/i.test(data.trim()))
     )
       return halt();
+    if(op==="send" && typeof data==="string" && /^(volume up|volume down|mute|next track|previous track|play pause|open spotify|close spotify|open youtube|close youtube|play music)$/i.test(data.trim())){
+      const cmd=data.trim().toLowerCase();
+      try{
+        if(cmd==="close youtube"){const ok=closeEmbedded() || await adapter.closeYoutube?.();notify(ok?"done":"error",ok?"Close command sent":"YouTube tab not found");}
+        else if(cmd==="open youtube"||cmd==="play music"){await web("open youtube");}
+        else await submitCommand(cmd);
+      }catch(e){notify("error",e.message);}
+      return state();
+    }
     if (op === "quit") return app.quit();
     if (
       op === "send" &&
@@ -632,6 +697,8 @@ function start(adapter) {
       adapter.toggleBar();
       return state();
     }
+    if(op==="wake-off"){adapter.saveWake?.(false);halt();return state();}
+    if (op === "enable-local-mic") { if(!listener){adapter.saveWake?.(true);enableWake(false);}return; }
     if (op === "wake") {
       if (listener) {
         adapter.saveWake?.(false);
@@ -677,7 +744,11 @@ function start(adapter) {
     const text = op === "send" && typeof data === "string" ? data.trim() : "";
     if (op === "send" && (!text || text.length > 5000))
       return "Use a command up to 5,000 characters.";
+    if (op === "send" && showLocalHelp(text)) return;
     if (op === "send" && (await web(text))) return;
+    if(op==="send" && !adapter.directOpen(text) && !/^(open|close|volume|scroll|click|type|press|switch|minimize|maximize|mute|unmute)\b/i.test(text)){
+      try {const d=await require("./alex-cloud").cloud("/chat",{message:text});notify("done",d.answer);speakReply(d.answer,true);}catch(e){notify("error",e.message);}return state();
+    }
     if (["main", "ai", "ask", "key", "server"].includes(op)) {
       await adapter.panel(op);
       return;
@@ -686,12 +757,12 @@ function start(adapter) {
     // Keep foreground permission until Windows has activated the chosen app.
     // Minimizing first can hand the keyboard to an unrelated window.
     if (op === "send" && adapter.directOpen(text)) {
-      await adapter.dispatch(op, text);
+      await submitCommand(text);
       return;
     }
     w.minimize();
     await new Promise((r) => setTimeout(r, 360));
-    if (id === generation && !w.isDestroyed()) await adapter.dispatch(op, text);
+    if (id === generation && !w.isDestroyed()) { if (op === "send") await submitCommand(text); else await adapter.dispatch(op, text); }
   });
   w.once("closed", () => {
     disableWake();
@@ -706,8 +777,18 @@ function start(adapter) {
     // At login keep the real dashboard available without taking focus.
     else if (windows && !adapter.trayOnly) w.minimize();
     notify("ready", "Desktop controller ready");
-    if (adapter.wakeAllowed?.()) enableWake(false);
+    adapter.saveWake?.(true);
+    enableWake(false);
   });
+  w.webContents.session.webRequest.onBeforeSendHeaders(
+    { urls: ["https://www.youtube-nocookie.com/embed/*"] },
+    (details, done) => {
+      const headers = details.requestHeaders;
+      if (!w.isDestroyed() && details.webContentsId === w.webContents.id && details.resourceType === "subFrame" && !headers.Referer)
+        headers.Referer = "https://com.alexai.assistant/";
+      done({requestHeaders:headers});
+    }
+  );
   w.loadFile(path.join(__dirname, "jiwa.html"));
   const occupied = () =>
     !!(openingPage || lab || dictation || pending || speaker);

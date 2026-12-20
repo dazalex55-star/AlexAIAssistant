@@ -1,6 +1,11 @@
 {
   "wake": [
     "hey alex",
+    "hey ani",
+    "hello ani",
+    "hi ani",
+    "hey alice",
+    "hello alice",
     "hi alex",
     "hello alex",
     "okay alex",
@@ -20,10 +25,22 @@
       "calculator open karo",
       "calculator on karo"
     ],
+    "close youtube": [
+      "close youtube",
+      "youtube close",
+      "youtube band karo",
+      "band youtube",
+      "youtube band",
+      "youtube close karo",
+      "youtube band kar do"
+    ],
     "open youtube": [
       "open youtube",
       "youtube kholo",
-      "youtube khol do"
+      "youtube khol do",
+      "youtube open karo",
+      "youtube open karna",
+      "youtube chalu karo"
     ],
     "youtube search": [
       "youtube search",
@@ -38,7 +55,9 @@
       "chrome open karo",
       "chrome khol do",
       "crome on karo",
-      "crome kholo"
+      "crome kholo",
+      "chrome open kar do",
+      "google chrome kholo"
     ],
     "scroll down": [
       "scroll down",
@@ -70,13 +89,31 @@
       "volume up",
       "increase volume",
       "volume badhao",
-      "awaz badhao"
+      "awaz badhao",
+      "awaj zada karo",
+      "awaz zyada karo",
+      "awaaz badha do",
+      "sound badhao",
+      "sound increase karo",
+      "volume zyada karo",
+      "awaj badhao",
+      "awaz zada karna",
+      "sound up",
+      "awaz zada karo"
     ],
     "volume down": [
       "volume down",
       "decrease volume",
       "volume kam karo",
-      "awaz kam karo"
+      "awaz kam karo",
+      "awaj kam karo",
+      "awaaz kam kar do",
+      "sound kam karo",
+      "sound down",
+      "volume kam karna",
+      "awaz kam karna",
+      "awaj kam karna",
+      "sound decrease karo"
     ],
     "mute": [
       "mute",
@@ -103,6 +140,21 @@
       "gana chalao",
       "gana roko",
       "music pause karo"
+    ],
+    "open spotify": [
+      "open spotify",
+      "spotify kholo",
+      "spotify khol do",
+      "spotify open karo"
+    ],
+    "close spotify": [
+      "close spotify",
+      "spotify close",
+      "spotify band karo",
+      "spotify band kar",
+      "spotify close karo",
+      "spotify band kar do",
+      "spotify close karna"
     ]
   }
 }

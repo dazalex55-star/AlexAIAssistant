@@ -34,11 +34,13 @@ try {
    $voice.Dispose()
    exit
  }
+ $engine.EndSilenceTimeout=[TimeSpan]::FromMilliseconds(250)
+ $engine.EndSilenceTimeoutAmbiguous=[TimeSpan]::FromMilliseconds(300)
  $engine.SetInputToDefaultAudioDevice()
  [Console]::WriteLine('READY')
  while($true){
    $r=$engine.Recognize([TimeSpan]::FromSeconds(5))
-   if($null -ne $r){[Console]::WriteLine("DIAGNOSTIC "+$r.Confidence+" "+$r.Text)}
+   if($null -ne $r){[Console]::WriteLine("TRANSCRIPT "+$r.Text)}
    # Sure enough to act at 0.85. Between 0.76 and 0.85 Jiwa only asks again.
    if($null -ne $r -and ($r.Confidence -ge 0.85 -or ($r.Confidence -ge 0.76 -and $spec.wake -contains $r.Text))){[Console]::WriteLine('HEARD '+$r.Text)}
    elseif($null -ne $r -and $r.Confidence -ge 0.76){[Console]::WriteLine('UNSURE '+$r.Text)}

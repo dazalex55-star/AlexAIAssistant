@@ -18,7 +18,7 @@ const titled = {
 const hosts = new Set(["applicationframehost.exe", "explorer.exe"]);
 // Sites Jiwa opens, by the words their tab titles end with.
 const sites = {
-  "www.youtube.com": / - youtube$|^youtube$/i,
+  "www.youtube.com": / - youtube$|^(?:\(\d+\)\s*)?youtube$/i,
   "www.google.com": / - google search$|^google$/i,
 };
 
@@ -50,7 +50,7 @@ function findSite(list, url, platform = process.platform) {
     return null;
   }
   const ending = sites[host];
-  const browsers = expects("chrome", platform) || [];
+  const browsers = [...(expects("chrome", platform) || []), ...(platform === "win32" ? ["msedge.exe","chrome.exe"] : [])];
   return (
     (ending &&
       list.find((w) => browsers.includes(w.app) && ending.test(tabTitle(w)))) ||
@@ -58,7 +58,7 @@ function findSite(list, url, platform = process.platform) {
   );
 }
 // Chrome titles a window "<tab title> - Google Chrome".
-const tabTitle = (w) => w.title.replace(/ [-–—] Google Chrome$/i, "").trim();
+const tabTitle = (w) => w.title.replace(/\s+[-??]\s+(?:Google Chrome|Microsoft Edge)(?:\s*[-??]\s*[^]+)?$/i, "").trim();
 // A window by words of its title or app name, for the focus action.
 function findWindow(list, words) {
   const want = String(words || "")

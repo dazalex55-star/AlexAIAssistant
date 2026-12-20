@@ -386,7 +386,7 @@ async function startVoice(automatic) {
   voice = true;
   show("working", tr("Starting voice…"));
   const mic = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
   if (v !== version) {
     mic.getTracks().forEach((t) => t.stop());
@@ -429,8 +429,13 @@ async function startVoice(automatic) {
     wave.set(loudness(data));
     sky.send("audio", data);
   };
+  const boost = context.createGain();
+  boost.gain.value = 2.8;
+  const compressor = context.createDynamicsCompressor();
   context
     .createMediaStreamSource(stream)
+    .connect(boost)
+    .connect(compressor)
     .connect(processor)
     .connect(context.destination);
   await context.resume();

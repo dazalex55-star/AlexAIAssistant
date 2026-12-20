@@ -554,3 +554,113 @@ label {
   margin: 0;
   accent-color: var(--good);
 }
+:root,html,body,body[data-theme],html[data-theme]{color-scheme:dark!important;--bg:#0A0F1F!important;--rail:#10182B!important;--ink:#EAF7FF!important;--muted:#9BAFC9!important;--line:#26354C!important;--hover:#182C44!important;--accent:#00E5FF!important;--good:#00E5FF!important;background:#0A0F1F!important;color:#EAF7FF!important}
+#wave{width:116px;height:116px;border-radius:50%;justify-content:center;margin:16px auto;background:radial-gradient(circle,#153C55,#0A0F1F 72%);border:1px solid #00E5FF;box-shadow:0 0 28px #00E5FF55}
+#wave b{background:#00E5FF!important;box-shadow:0 0 10px #00E5FF}
+aside strong img{border-radius:9px} .theme{display:none!important}
+aside nav { overflow-y:auto; min-height:0; } main section:not([hidden]) h1 { color:#00e5ff; } main section:not([hidden]) > button[data-command] { background:#10243b; color:#dffaff; border:1px solid #22647a; padding:12px 18px; border-radius:12px; margin:8px; }
+main pre { white-space:pre-wrap; overflow-wrap:anywhere; } main textarea { width:100%; min-height:100px; }
+main section#chat,main section#pc,main section#music,main section#weather,main section#smart,main section#alarms {padding:clamp(16px,4vw,40px);max-width:900px;margin:auto;}
+.alex-sub {color:#a6bbd3;margin:0 0 24px;font-size:14px;}
+#alexQuestion,#alexEmail,#alexPassword,#alexCity,#alarmMinutes {background:#0a1428;color:#e6f5ff;border:1px solid #29435e;border-radius:14px;padding:14px;font:inherit;box-sizing:border-box;}
+#alexAnswer,#alexForecast {font:inherit;line-height:1.7;background:#101e34;border-radius:16px;padding:20px;margin-top:18px;}
+#alexAsk,#alexChatLogin,#alexLogin,#alexSignup,#alexLogout {background:#12334a;color:#e5fbff;border:1px solid #28778b;border-radius:12px;padding:12px 18px;margin:8px 4px;}
+main section#pc button[data-command],main section#music button[data-command] {min-width:145px;min-height:76px;text-align:left;background:#101e34;border:1px solid #29435e;}
+#home .center {background:radial-gradient(ellipse at 50% 25%,#123b52aa,transparent 65%);border-radius:32px;padding:28px;}
+#alexVoicePhase {color:#70e9ff;letter-spacing:2px;text-transform:uppercase;font-size:12px;margin:16px;}
+#alexHistory {display:flex;flex-direction:column;gap:14px;margin:20px 0;}
+.alex-user,.alex-reply {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;padding:16px;border-radius:18px;max-width:85%;}
+.alex-user {align-self:flex-end;background:#16435a;color:#e8fbff;}
+.alex-reply {align-self:flex-start;background:#111f36;border:1px solid #29435e;}
+#alexNotes {background:#0a1428;color:#e6f5ff;border:1px solid #29435e;border-radius:14px;padding:14px;}
+#personaToggle{border:1px solid #25c6df;border-radius:24px;padding:8px 16px;background:#102c42;color:#a5f7ff;}
+body[data-persona="ani"] #wave{filter:hue-rotate(45deg);}
+body{display:grid!important;grid-template-columns:185px minmax(380px,1fr) 270px;gap:12px;padding:12px;box-sizing:border-box; background:radial-gradient(ellipse at 50% 30%,var(--glow,#12334b),var(--surface,#090f20) 65%)!important;color:var(--fg,#eaf7ff)!important}
+body>aside,body>main,#alexRight .glass{background:var(--glass,#142139b8)!important;border:1px solid var(--edge,#34465d);border-radius:18px;backdrop-filter:blur(22px);min-width:0}
+body>main{overflow:auto} body>aside{padding:12px} #alexRight{display:flex;flex-direction:column;gap:12px;min-width:0;overflow:auto} #alexRight .glass{padding:16px;margin:0;display:flex;flex-direction:column;gap:12px} #sideMessages{min-height:130px;max-height:230px;overflow:auto;white-space:pre-wrap} .sideInput{display:flex;gap:5px}.sideInput input{min-width:0;width:100%}.mediaArt{font-size:38px;color:var(--orbA,#00e5ff);background:var(--surface,#090f20);border-radius:12px;padding:12px;text-align:center}.mediaButtons{display:flex;flex-wrap:wrap;gap:5px} #orbShell{position:relative;width:min(100%,330px);aspect-ratio:1;margin:auto} #orbCanvas{width:100%;height:100%} #orbShell #wave{position:absolute;inset:0;margin:auto;opacity:0;pointer-events:none} #home .center{padding:12px!important;background:none!important} #home h1{font-size:22px} #personaToggle{border-color:var(--orbA,#00e5ff);box-shadow:0 0 18px var(--orbA,#00e5ff)} #paletteDialog{background:var(--surface,#090f20);color:var(--fg,#eaf7ff);border:1px solid var(--orbA,#00e5ff);border-radius:18px;padding:24px} #paletteDialog label{display:grid;gap:8px;margin:16px 0} body button,body input,body select{transition:background .25s,color .25s,border-color .25s} body aside nav .selected{border-left:2px solid var(--orbA,#00e5ff);color:var(--orbA,#00e5ff)!important} @media(max-width:1000px){body{grid-template-columns:150px minmax(300px,1fr) 220px;gap:8px;padding:8px}} @media(max-width:760px){body{grid-template-columns:130px 1fr}#alexRight{display:none}}
+body{height:100vh!important;max-height:100vh;overflow:hidden!important;grid-template-columns:180px minmax(0,1fr) 240px!important;font-size:13px!important}
+body>aside,body>main,#alexRight{height:100%!important;min-height:0!important;box-sizing:border-box;overflow:hidden}
+aside strong{font-size:14px!important;white-space:normal!important;line-height:1.2;display:flex;align-items:center;gap:8px}aside strong img{flex-shrink:0}aside nav button{font-size:13px!important;padding:8px!important;min-height:32px}
+main{display:flex!important;flex-direction:column}main header{flex:0 0 auto;position:relative!important;flex-wrap:wrap;gap:6px!important;padding:8px!important}main header button,main header span{font-size:11px!important;white-space:nowrap!important}#updates{display:none!important}
+main section:not([hidden]){flex:1;min-height:0;overflow:auto;width:100%;box-sizing:border-box}#home:not([hidden]){display:flex!important;flex-direction:column;justify-content:space-between;padding:8px!important}#home .center{position:static!important;transform:none!important;inset:auto!important;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:4px!important;margin:0!important;width:100%;box-sizing:border-box}#orbShell{flex:0 1 auto;width:min(100%,32vh,280px)!important;min-height:80px;margin:0 auto!important}#alexVoicePhase{margin:4px!important}#home h1,#home p{margin:4px!important}#home form{margin:6px auto!important;width:96%}#home .examples{flex-wrap:wrap;justify-content:center;gap:4px;margin:4px!important}#home .examples button{font-size:11px!important;padding:6px!important}#home footer{position:static!important;margin:0!important;padding:4px!important}#alexRight{overflow:auto!important}#alexRight .glass{padding:10px!important;gap:7px!important}#sideMessages{min-height:65px!important;max-height:130px!important}#alexRight button{font-size:11px!important;padding:6px!important}#palette{min-width:75px}#paletteSettings{margin:4px;font-size:12px}
+@media(max-width:900px){body{grid-template-columns:150px minmax(0,1fr) 195px!important}}
+
+
+/* A3 Studio */
+body.studio{--soft:color-mix(in srgb,var(--fg) 9%, transparent);--line:color-mix(in srgb,var(--fg) 14%,transparent);--tile:color-mix(in srgb,var(--orbB) 12%,var(--surface));grid-template-columns:clamp(156px,17vw,220px) minmax(0,1fr) clamp(215px,23vw,325px)!important;gap:10px!important;padding:10px!important;background:radial-gradient(ellipse at 45% 0%,var(--glow),var(--surface) 77%)!important;color:var(--fg)!important;font-family:"Segoe UI",sans-serif!important}
+body.studio.bloom{--surface:#f1f4ff!important;--fg:#18264b!important;--glass:#ffffffdc!important;--glow:#d1ddff!important;--orbA:#006eb0!important;--orbB:#7345ee!important;--accent:#315edb!important;--ink:#18264b!important;--rail:#ffffffdf!important;--bg:#eff4ff!important;color-scheme:light}
+body.studio :is(aside,main,#alexRight .glass){border:1px solid var(--line)!important;background:var(--glass)!important;border-radius:22px!important;box-shadow:0 8px 25px #283c8110!important;backdrop-filter:none!important;min-width:0}
+body.studio aside{padding:12px 9px!important;overflow:auto!important}
+body.studio aside nav{display:flex!important;flex-direction:column;gap:3px!important;overflow:auto!important}
+body.studio aside nav button{font-size:13px!important;min-height:34px!important;border-radius:12px!important;padding:8px!important;gap:8px!important}
+body.studio.bloom :is(h1,h2,h3,strong,label,p,button,span,small,input,textarea,select,div,article,section,footer){color:var(--fg)!important;text-shadow:none!important}
+body.studio.bloom :is(button,input,select,textarea,article,form){background:#f1f4ff!important;border-color:#d8e1fa!important;box-shadow:none!important}
+body.studio.bloom :is(aside strong,header,footer,section,#alexRight,.center){background:transparent!important}
+body.studio.bloom aside nav button.selected,body.studio.bloom button.primary,body.studio.bloom #personaToggle,body.studio.bloom #alexWeather{background:linear-gradient(112deg,#305ee2,#694dde)!important;color:white!important}
+body.studio.bloom button:hover{background:#dbe6ff!important;color:#132266!important}
+body.studio main{overflow:hidden!important;display:flex!important;flex-direction:column!important}
+body.studio main header{flex-shrink:0;min-height:46px!important;gap:6px!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;padding:8px!important;border-bottom:1px solid var(--line)!important}
+body.studio header button{font-size:12px!important;padding:6px 9px!important}
+body.studio main section:not([hidden]){overflow:auto!important;min-height:0!important;flex:1}
+body.studio [hidden]{display:none!important}
+body.studio #home .center{width:100%!important;max-width:none!important;display:flex!important;flex-direction:column;align-items:center;justify-content:safe center!important;padding:12px!important;height:auto!important;gap:5px!important;box-sizing:border-box}
+body.studio #home .center>*{flex-shrink:0!important}
+body.studio #home #orbShell{width:clamp(120px,26vh,248px)!important;height:clamp(120px,26vh,248px)!important;min-height:0!important;position:relative!important;background:radial-gradient(circle,#9181ff47,transparent 69%)!important;border:0!important;box-shadow:none!important}
+body.studio #orbCanvas{width:100%!important;height:100%!important;display:block!important;filter:none!important}
+body.studio #home #state{font-size:clamp(19px,2vw,30px)!important;letter-spacing:-.6px!important;line-height:1.16!important}
+body.studio #home #hint,body.studio #home #micTranscript{font-size:12px!important;max-width:95%;overflow-wrap:anywhere}
+body.studio #home form{border-radius:18px!important;padding:5px 10px!important;box-sizing:border-box}
+body.studio #home .examples{display:none!important}
+body.studio #launchpad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:96%}
+body.studio #launchpad button{display:flex!important;align-items:center;justify-content:start;gap:7px;border-radius:14px!important;padding:9px!important;font-size:12px!important;background:var(--tile)!important;white-space:normal!important}
+body.studio #launchpad b{display:grid;place-items:center;width:28px;height:28px;flex-shrink:0;border-radius:10px;background:var(--badge);color:white!important;font-size:17px}
+body.studio #launchpad button:hover{transform:translateY(-2px);outline:2px solid var(--orbA)}
+body.studio #liveStrip{border-radius:15px;background:var(--soft);padding:8px 12px;display:flex;align-items:center;gap:8px;width:96%;box-sizing:border-box;font-size:12px;text-align:left}
+#liveStrip meter{width:20%}#lastWords{flex:1;overflow-wrap:anywhere;max-height:45px;overflow:auto}
+body.studio #alexRight{display:flex!important;flex-direction:column;gap:10px;background:transparent!important;padding:0!important}
+body.studio #alexRight .glass{padding:14px!important;overflow-wrap:anywhere;flex-shrink:0!important}
+body.studio .mediaArt{background:linear-gradient(130deg,#3559cc,#af70f0 58%,#ffaf96)!important;min-height:82px;border-radius:15px!important}
+body.studio #weather,body.studio #music,body.studio #voice{padding:20px!important}
+body.studio #sky{background:linear-gradient(118deg,#2159bd,#726de7 60%,#dc92b9);padding:24px;border-radius:22px;margin:18px 0}
+body.studio #sky :is(div,strong,span){color:#fff!important}#tempNow{display:block;font-size:48px;line-height:1.35}#cityRow{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+@media(max-width:1000px){body.studio{grid-template-columns:142px minmax(0,1fr) 192px!important;gap:5px!important;padding:5px!important}body.studio #launchpad button{padding:5px!important;font-size:11px!important}}
+@media(max-height:690px){body.studio #home #orbShell{height:116px!important;width:116px!important}body.studio #home .center{gap:2px!important;padding:5px!important}}
+.badgee45488{--badge:#e45488}.badge066abe{--badge:#066abe}.badgecf7406{--badge:#cf7406}.badge7854d5{--badge:#7854d5}.badge008480{--badge:#008480}.badge3967d7{--badge:#3967d7}
+#localDeck{padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--tile);margin:12px 0}#localDeck audio,#localFiles{display:block;width:100%;margin:10px 0}#localTitle{overflow-wrap:anywhere}#localDeck button{padding:8px 12px} body.studio #home #orbCanvas{transform:scale(1.16)}
+body.studio.bloom,body.studio.bloom[data-theme]{background:linear-gradient(122deg,#d7e6ff,#eeeaff 55%,#dbfafc)!important}
+body.studio.bloom :is(aside,main,#alexRight .glass){background:#ffffffed!important}
+body.studio.bloom #home .center{background:radial-gradient(ellipse at 48% 12%,#e1e7ff,transparent 64%)!important}
+body.studio.bloom #home #orbShell{background:radial-gradient(circle,#5ab8ff6b,transparent 69%)!important}
+body.studio.bloom #launchpad button{background:linear-gradient(120deg,#f3f6ff,#e8edff)!important;border:1px solid #dbe1fe!important}
+body.studio aside nav{min-height:0!important;flex:1 1 auto!important;overflow-x:hidden!important;padding:2px!important}
+body.studio aside nav button{width:100%!important;box-sizing:border-box!important}
+body.studio aside{gap:6px!important}
+body.studio header .push{flex:1!important}
+body.studio #home footer{display:none!important}
+body.studio.bloom :is(#state,#hint,#micNow,#lastWords,button,header span,nav button,aside strong,#privacy){color:#1a315e!important;-webkit-text-fill-color:currentColor!important}
+body.studio.bloom :is(#personaToggle,#send,#alexWeather,nav button.selected){color:white!important}
+body.studio.bloom #home #state{font-weight:700!important}
+body.studio #home #orbShell{overflow:visible!important}
+body.studio #launchpad button{min-height:40px!important}
+body.studio aside nav button,.studio button{cursor:pointer!important}
+body.studio aside nav button{min-height:30px!important;padding:6px!important}
+body.studio #alexRight .glass{box-sizing:border-box!important;max-width:100%!important}
+body.studio.bloom #sky #tempNow,body.studio.bloom #sky #skyInfo,body.studio.bloom #sky #skyPlace{color:white!important}
+
+body.studio aside{overflow-x:hidden!important;padding:10px!important}
+body.studio aside>.push{display:none!important}
+body.studio aside>button,body.studio aside nav,body.studio aside>strong{box-sizing:border-box!important;width:100%!important;min-width:0!important;margin:0!important;max-width:100%!important}
+body.studio aside nav{max-height:none!important;gap:3px!important}
+body.studio aside nav button{margin:0!important;line-height:1.25!important;min-width:0!important;padding:5px 7px!important;font-weight:600!important}
+body.studio aside>strong{min-height:40px!important;padding:2px!important;height:auto!important}
+body.studio #sideSend{white-space:nowrap!important;min-width:48px!important}
+body.studio #sideQuestion{min-width:0!important;width:100%!important;flex:1!important;border-radius:10px;padding:6px;border:1px solid var(--line)}
+body.studio #alexRight{overflow-x:hidden!important;scrollbar-width:thin}
+body.studio #alexRight .glass{gap:5px!important;padding:11px!important}
+body.studio #alexRight h3{margin:0!important}body.studio #sideMessages{min-height:45px!important}
+body.studio #home form{border:1px solid var(--line)!important}
+body.studio #home .center{padding:5px 14px!important}
+body.studio #home .wake{font-size:12px!important}
+@media(max-height:700px){body.studio aside nav button{height:29px!important;min-height:29px!important}body.studio aside>button{height:32px!important;min-height:32px!important}body.studio aside nav{flex:1 1 345px!important}body.studio #home #orbShell{width:132px!important;height:132px!important}}
+
+#alexRight, #alexRight * { -webkit-app-region: no-drag; }

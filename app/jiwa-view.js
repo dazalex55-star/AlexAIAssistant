@@ -20,6 +20,7 @@ let current = {},
   lab = false,
   dictating = false;
 function tab(id) {
+  if(id==="weather" && $("tempNow").textContent==="Weather")$("alexWeather").click();
   for (const s of all("section")) s.hidden = s.id !== id;
   for (const b of all("nav button"))
     b.classList.toggle("selected", b.dataset.tab === id);
@@ -31,10 +32,11 @@ function toast(msg) {
   toastTimer = setTimeout(() => ($("toast").hidden = true), 4500);
 }
 function mode() {
+  const name=current.persona==="ani"?"Ani":"Alex";
   const live = $("mode").value === "live";
   $("modeInfo").textContent = live
-    ? "Say “Hey Alex, open Chrome” for a shortcut. For AI, say “Hey Alex” and wait for Listening. Your provider can receive audio and primary screen images. Charges may apply."
-    : "Only the listed commands run. No cloud audio. After 30 seconds of silence, say Hey Alex again.";
+    ? 'Say "Hey '+name+'"'
+    : "Only the listed commands run. No cloud audio. After 30 seconds of silence, say Hey "+name+" again.";
 }
 function paintUpdate(d) {
   const { phase, version, percent } = d.update || {};
@@ -94,6 +96,13 @@ $("upgrade").onclick = () => {
 };
 $("daily").onchange = () => action("daily", $("daily").checked);
 function paint(d) {
+  if (!d || typeof d.wake !== "string") return;
+  const name=d.persona==="ani"?"Ani":"Alex";
+  const changed=document.body.dataset.persona!==name.toLowerCase();
+  document.body.dataset.persona=name.toLowerCase();
+  if(changed || /^Try Hello /.test($("lastWords").textContent)) $("lastWords").textContent="Try Hello "+name;
+  $("enableLocalMic").textContent=(d.wake==="off"?"Enable ":"Turn off ")+"Hey "+name+" on this device";
+  $("personaToggle").textContent=name.toUpperCase()+" / Switch";
   paintUpdate(d);
   $("routine").checked = d.review === "never";
   $("routine").disabled = !!d.active;
@@ -128,7 +137,7 @@ function paint(d) {
     local: "Local commands",
   };
   $("model").textContent = $("provider").textContent =
-    names[d.provider] || d.provider;
+    "AlexAI Cloud";
   $("detail").textContent = d.configured
     ? (d.model || "Default model") +
       " · " +
@@ -157,7 +166,7 @@ function paint(d) {
   if (typeof d.sound === "boolean") $("sound").checked = d.sound;
   // With a live voice model, Hey Alex should start the AI by default.
   if (
-    !modeChosen &&
+    false && !modeChosen &&
     d.direct &&
     $("mode").value !== "live" &&
     d.wake === "off"
@@ -175,29 +184,9 @@ function paint(d) {
   }
   const wake = d.wake !== "off",
     listening = d.voice || dictating || d.wake === "awake";
-  $("privacy").textContent = d.startingMic
-    ? "Mic starting"
-    : d.muted
-      ? "Mic muted · Tap Space to unmute"
-      : listening
-        ? "Mic on · Listening"
-        : wake
-          ? "Mic on · Hey Alex"
-          : "Mic off";
+  $("privacy").textContent = d.wake === "starting" ? "Mic starting" : listening ? "Mic on - Listening" : wake ? "MIC ON \u00b7 HEY "+name.toUpperCase() : "Mic off";
   $("privacy").classList.toggle("on", wake || listening);
-  $("state").textContent = d.startingMic
-    ? "Starting voice…"
-    : d.muted
-      ? "Muted"
-      : lab
-        ? "Testing Freefall"
-        : listening
-          ? "Listening…"
-          : d.active
-            ? "Working…"
-            : wake
-              ? "Say “Hey Alex”"
-              : "What can I do for you?";
+  $("state").textContent = d.wake === "starting" ? "Starting microphone..." : listening ? "Listening..." : d.active ? "Working..." : wake ? 'Say "Hey '+name+'"' : "What can I do for you?";
   $("hint").textContent = d.startingMic
     ? "Wait for Listening before speaking."
     : d.muted
@@ -213,7 +202,7 @@ function paint(d) {
               : wake
                 ? d.wake === "armed"
                   ? "Wake to start AI voice and screen sharing."
-                  : "Follow up within 30 seconds without repeating Hey Alex."
+                  : "Follow up within 30 seconds without repeating Hey "+name+"."
                 : "Type a command or use the microphone.";
   $("wave").classList.toggle("active", !!(listening || d.active || lab));
   const micModel =
@@ -228,7 +217,7 @@ function paint(d) {
   if (micModel && micModel !== d.model)
     $("detail").textContent = "Text: " + d.model + " · Voice: " + micModel;
   for (const b of all("[data-start]"))
-    b.textContent = wake ? "Turn off Hey Alex" : "Enable “Hey Alex”";
+    b.textContent = (wake ? 'Turn off "Hey ' : 'Enable "Hey ')+name+'"';
   $("mode").disabled = wake;
   $("liveReplies").checked = d.liveReplies !== false;
   if (d.kind === "heard") {
@@ -281,7 +270,21 @@ $("analytics").onchange = async () => {
     box.disabled = false;
   }
 };
+let micMax=0,micSamples=0,micTimeout;
+const micMeter=$("inputPeak"),micStats=$("micStats");
+$("enableLocalMic").onclick=()=>action(current.wake && current.wake!=="off"?"wake-off":"enable-local-mic");
+$("testInput").onclick=()=>{micMax=micSamples=0;$("micResult").textContent="Listening for 5 seconds...";setTimeout(()=>$("micResult").textContent=micSamples?"Peak "+micMax+"%":"No listener data",5000);};
 pilot.transcript((s) => {
+  if(s==="NOTE_DELETE"){tab("notes");deleteNote();return;}
+  if(s.startsWith("NOTE_SAVE ")){noteId=null;saveNote(s.slice(10));tab("notes");return;}
+  if(s.startsWith("PERSONA ")){action("state");return;}
+  if(s.startsWith("MICLEVEL ")){const n=Number(s.split(" ")[1]);if(micMeter)micMeter.value=n;if(micStats)micStats.textContent="Mic "+n+"%";$("signal").value=n;$("micNow").textContent="Mic "+n+"%";micMax=Math.max(micMax,n);micSamples++;clearTimeout(micTimeout);micTimeout=setTimeout(()=>{if(micMeter)micMeter.value=0;if(micStats)micStats.textContent="No recent listener data";$("signal").value=0;$("micNow").textContent="Waiting for audio";},4000);return;}
+  if(s.startsWith("LOCAL_HEARD ")||s==="ARMED_LOCAL"){$("lastWords").textContent=s==="ARMED_LOCAL"?"Listening - say your command":"Heard: "+s.slice(12);return;}
+  if(s.startsWith("MEDIA_CONTROL ")){window.alexEmbeddedControl?.(s.slice(14));return;}
+  if(s==="MEDIA_CLOSE"){$("ytStop").click();return;}
+  if(s.startsWith("MEDIA_VIDEO ")){const id=s.slice(12);if(/^[A-Za-z0-9_-]{11}$/.test(id)){tab("music");$("ytUrl").value="https://www.youtube.com/watch?v="+id;$("ytPlay").click();}return;}
+  if(s.startsWith("TRANSCRIPT ")||s.startsWith("MICERROR ")){return;}
+
   tab("home");
   $("prompt").value = s;
   $("prompt").focus();
@@ -295,26 +298,13 @@ for (const b of all("[data-text]"))
     $("prompt").value = b.dataset.text;
     $("prompt").focus();
   };
-const dialog = document.querySelector("dialog");
-for (const b of all("[data-start]"))
-  b.onclick = () => {
-    if (current.wake !== "off") return action("stop");
-    if ($("mode").value === "live" && !current.direct) {
-      toast("Select a direct voice model first.");
-      tab("models");
-      return;
-    }
-    $("consent").textContent =
-      $("mode").value === "live"
-        ? "Windows listens locally. Hey Alex followed by a listed shortcut runs it automatically. Nearby voices can trigger actions. Hey Alex alone starts sharing microphone audio and the primary display with your AI provider. Usage may cost money."
-        : "Your mic stays on locally until Stop. After “Hey Alex”, recognized app and navigation commands run automatically. Nearby voices can trigger actions. Say “go to sleep” for standby.";
-    dialog.showModal();
-  };
+const dialog = document.querySelector("dialog:not(#paletteDialog):not(#vipDialog)");
+  for (const b of all("[data-start]")) b.onclick=()=>action(current.wake && current.wake!=="off"?"wake-off":"enable-local-mic");
 $("cancel").onclick = () => dialog.close();
 $("allow").onclick = () => {
   dialog.close();
   tab("home");
-  action("wake", $("mode").value);
+  if($("mode").value!=="live")localStorage.setItem("alex-mic-consent","yes"); action("wake", $("mode").value);
 };
 $("mode").onchange = () => {
   modeChosen = true;
@@ -350,4 +340,175 @@ document.querySelector("form").onsubmit = async (e) => {
 document.onkeydown = (e) => {
   if (e.key === "Escape" && !dialog.open) action("stop");
 };
-action("state");
+action("enable-local-mic");
+for (const b of all("[data-command]")) b.onclick = () => action("send", b.dataset.command);
+let alexAlarm;
+$("alarmStart").onclick=()=>{const n=Number($("alarmMinutes").value);if(!Number.isFinite(n)||n<1||n>1440)return;clearTimeout(alexAlarm);$("alarmStatus").textContent="Timer set for "+n+" minutes";alexAlarm=setTimeout(()=>{$("alarmStatus").textContent="Time is up";toast("Time is up");if(window.speechSynthesis)window.speechSynthesis.speak(new SpeechSynthesisUtterance("Time is up"));},n*60000);};
+$("alarmCancel").onclick=()=>{clearTimeout(alexAlarm);$("alarmStatus").textContent="Timer cancelled";};
+async function alexCall(op,data){return pilot.send(op,data);}
+async function alexAuth(signup){const password=$("alexPassword").value;$("alexPassword").value="";const d=await alexCall("alex-auth",{email:$("alexEmail").value,password,signup});$("alexAuthStatus").textContent=d.error||d.message;}
+$("alexLogin").onclick=()=>alexAuth(false);
+$("alexSignup").onclick=()=>alexAuth(true);
+$("alexLogout").onclick=async()=>{await alexCall("alex-logout");$("alexAuthStatus").textContent="Signed out";$("alexDeviceList").replaceChildren();};
+$("alexAsk").onclick=async()=>{$("alexAnswer").textContent="Thinking...";const d=await alexCall("alex-chat",$("alexQuestion").value);$("alexAnswer").textContent=d.error||d.answer;};
+
+$("alexDevices").onclick=async()=>{const d=await alexCall("alex-devices");const list=$("alexDeviceList");list.replaceChildren();if(d.error){list.textContent=d.error;return;}if(!d.devices.length){list.textContent="No registered devices";return;}for(const dev of d.devices){const row=document.createElement("p");row.textContent=dev.name+" ";for(const value of [true,false]){const b=document.createElement("button");b.textContent=value?"On":"Off";b.onclick=async()=>{const r=await alexCall("alex-control",{deviceId:dev.id,action:"power",value});toast(r.error||"Command submitted");};row.append(b);}list.append(row);}};
+ $("alexChatLogin").onclick=()=>document.querySelector("[data-tab=models]").click();
+$("alexGoogle").onclick=()=>{$("alexAuthStatus").textContent="Google sign-in requires OAuth provider configuration. Email and password are available."};
+$("alexNotes").value=localStorage.getItem("alex-notes")||"";
+$("alexSaveNote").onclick=()=>{localStorage.setItem("alex-notes",$("alexNotes").value);toast("Note saved locally");};
+$("alexAsk").onclick=async()=>{const q=$("alexQuestion").value.trim();if(!q)return;const h=$("alexHistory");const u=document.createElement("div");u.className="alex-user";u.textContent=q;h.append(u);$("alexQuestion").value="";$("alexAnswer").textContent="Thinking...";try{const d=await alexCall("alex-chat",q);const a=document.createElement("div");a.className="alex-reply";a.textContent=d.error||d.answer;h.append(a);$("alexAnswer").textContent="";}catch(e){$("alexAnswer").textContent=e.message;}};
+new MutationObserver(()=>{$("alexVoicePhase").textContent=$("privacy").textContent;}).observe($("privacy"),{childList:true,subtree:true,characterData:true});
+$("personaToggle").onclick=async(e)=>{e.preventDefault();e.stopPropagation();const next=document.body.dataset.persona==="ani"?"alex":"ani";await action("alex-persona",next);};
+$("privacy").onclick=()=>action(current.wake && current.wake!=="off"?"wake-off":"enable-local-mic");
+const themes={"Midnight Navy":["#070B19","#142139b8","#eaf7ff","#12334b"],"Deep Obsidian Black":["#08090c","#191b22cc","#eeeeff","#252735"],"Cyber Slate Dark":["#18232e","#273849cc","#eaf7ff","#344c60"],"Frosted Light Mode":["#e8f1fa","#ffffffcc","#172a42","#b9d9ee"],"Pure OLED Dark":["#000000","#101010dd","#ffffff","#101820"]};
+const accents={"Cyan-Violet":["#00e5ff","#aa73ff"],"Emerald-Teal":["#36efa0","#00bfc7"],"Sunset Gold-Amber":["#ffd36a","#ff8730"],"Ruby-Crimson":["#ff5577","#b91e58"],"Electric Blue":["#4199ff","#635bff"]};
+function applyPalette(){const t=themes[$("themePick").value]||themes["Midnight Navy"],a=accents[$("accentPick").value]||accents["Cyan-Violet"];for(const [k,v] of Object.entries({"--surface":t[0],"--glass":t[1],"--fg":t[2],"--glow":t[3],"--orbA":a[0],"--orbB":a[1],"--bg":t[0],"--rail":t[1],"--ink":t[2],"--accent":a[0]}))document.body.style.setProperty(k,v,"important");localStorage.setItem("alex-theme",$("themePick").value);localStorage.setItem("alex-accent",$("accentPick").value);}
+$("themePick").value=localStorage.getItem("alex-theme")||"Midnight Navy";$("accentPick").value=localStorage.getItem("alex-accent")||"Cyan-Violet";$("themePick").onchange=$("accentPick").onchange=applyPalette;applyPalette();$("palette").onclick=()=>$("paletteDialog").showModal();$("paletteDone").onclick=()=>$("paletteDialog").close();
+$("sideSend").onclick=async()=>{const q=$("sideQuestion").value.trim();if(!q)return;$("sideQuestion").value="";const u=document.createElement("p");u.className="alex-user";u.textContent=q;$("sideMessages").append(u);try{const d=await alexCall("alex-chat",q);const r=document.createElement("p");r.className="alex-reply";r.textContent=d.error||d.answer;$("sideMessages").append(r);}catch(e){toast(e.message);}};
+$("sideClose").onclick=async()=>{const d=await alexCall("alex-close-youtube");if(d.ok){mediaTitle.textContent="Nothing playing";mediaInfo.textContent="";mediaProgress.value=0;}toast(d.message);};
+const canvas=$("orbCanvas"),ctx=canvas.getContext("2d");let orbTime=0;function drawOrb(ms){if(document.hidden||$("home").hidden||ms-orbTime<40){requestAnimationFrame(drawOrb);return}orbTime=ms;const t=ms/1000,st=getComputedStyle(document.body),a=st.getPropertyValue("--orbA").trim(),b=st.getPropertyValue("--orbB").trim();ctx.clearRect(0,0,480,480);const g=ctx.createLinearGradient(70,100,410,380);g.addColorStop(0,a);g.addColorStop(1,b);ctx.strokeStyle=g;ctx.shadowColor=a;ctx.shadowBlur=0;for(let j=0;j<20;j++){ctx.beginPath();for(let i=0;i<=180;i++){const z=i*Math.PI/90,r=164+Math.min(24,$("signal").value*.6)+18*Math.sin(z*3+t*1.6+j*.19)+9*Math.cos(z*5-t+j*.23),x=240+Math.cos(z)*r,y=240+Math.sin(z)*r*Math.cos(j*.055)+Math.sin(z*2+t+j*.2)*22;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.globalAlpha=.54+j*.02;ctx.stroke();}ctx.globalAlpha=1;requestAnimationFrame(drawOrb);}requestAnimationFrame(drawOrb);
+$("paletteSettings").onclick=()=>$("paletteDialog").showModal();
+const mediaTitle=$("mediaTitle"),mediaInfo=document.createElement("p"),mediaProgress=document.createElement("progress");mediaProgress.max=1;mediaProgress.value=0;mediaProgress.style.width="100%";mediaTitle.after(mediaInfo,mediaProgress);
+mediaTitle.textContent="Nothing playing";
+async function refreshMedia(){try{const d=await alexCall("alex-media-state");if($("ytPlayer").firstElementChild)return;mediaTitle.textContent=d.available?d.title:"Nothing playing";const art=document.querySelector(".mediaArt");if(art){art.replaceChildren();if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d.artwork||"")){const img=document.createElement("img");img.src=d.artwork;img.alt="Current media artwork";img.style.cssText="width:100%;max-height:130px;object-fit:contain;border-radius:8px";art.append(img);}else art.textContent="♫";}mediaInfo.textContent=d.available?[d.artist,d.status].filter(Boolean).join(" � "):"";mediaProgress.max=d.duration>0?d.duration:1;mediaProgress.value=Math.max(0,d.position||0);}catch{}finally{setTimeout(refreshMedia,1500);}}refreshMedia();
+for(const b of document.querySelectorAll("#alexRight [data-command],#music [data-command]")){const map={"play pause":"toggle","next track":"next","previous track":"previous","volume up":"volumeup","volume down":"volumedown"};const op=map[b.dataset.command];if(op)b.onclick=async()=>{const d=await alexCall("alex-media-action",op);if(!d.ok)toast("Media action unavailable");};}
+function youtubeId(value){try{const u=new URL(value);if(u.protocol!=="https:")return null;const id=u.hostname==="youtu.be"?u.pathname.slice(1):["www.youtube.com","youtube.com","m.youtube.com"].includes(u.hostname)&&u.pathname==="/watch"?u.searchParams.get("v"):null;return /^[A-Za-z0-9_-]{11}$/.test(id||"")?id:null;}catch{return null;}}
+{
+ const el=id=>document.getElementById(id), status=el("ytStatus"), host=el("ytPlayer");
+ const origin="https://www.youtube-nocookie.com";
+ let current=null,timer,probe,last="",retried=false;
+ window.alexEmbeddedControl=op=>{if(!current)return;if(op==="next"||op==="previous")choose(op==="next"?1:-1);else command(op==="pause"?"pauseVideo":op==="resume"?"playVideo":status.textContent.startsWith("Playing")?"pauseVideo":"playVideo");};
+ function clear(){clearTimeout(timer);clearInterval(probe)}
+ function stop(){clear();current=null;host.replaceChildren();status.textContent="Player closed.";mediaTitle.textContent="Nothing playing";mediaInfo.textContent="";mediaProgress.value=0;alexCall("yt-release")}
+ function post(msg){current?.contentWindow?.postMessage(JSON.stringify(msg),origin)}
+ function command(func){post({event:"command",func,args:[]})}
+ function play(id){
+   if(!/^[A-Za-z0-9_-]{11}$/.test(id||"")){status.textContent="Enter a valid YouTube video link.";return}
+   $("localAudio").pause();clear();last=id;retried=false;
+   const frame=current=document.createElement("iframe");
+   frame.title="YouTube player";frame.width="100%";frame.height="320";
+   frame.allow="autoplay; encrypted-media; fullscreen; picture-in-picture";frame.allowFullscreen=true;
+   frame.src=origin+"/embed/"+id+"?autoplay=1&enablejsapi=1&playsinline=1";
+   el("ytUrl").value="https://www.youtube.com/watch?v="+id;
+   status.textContent="Connecting to YouTube...";mediaTitle.textContent="Connecting to YouTube...";mediaInfo.textContent="";mediaProgress.value=0;host.replaceChildren(frame);
+   alexCall("yt-current",id);
+   probe=setInterval(()=>post({event:"listening",id:1,channel:"widget"}),350);
+   timer=setTimeout(()=>{clear();status.textContent="Playback unconfirmed. Press Play in the video or retry."},9000);
+ }
+ window.addEventListener("message",e=>{
+   if(!current||e.origin!==origin||e.source!==current.contentWindow)return;
+   let d;try{d=typeof e.data==="string"?JSON.parse(e.data):e.data}catch{return}
+   if(d?.event==="onError"){clear();status.textContent="YouTube error "+String(d.info)+". Try Next.";return}
+   if(!["infoDelivery","initialDelivery","onStateChange"].includes(d?.event))return;
+   const state=d.event==="onStateChange"?d.info:d.info?.playerState;
+   if(!Number.isInteger(state))return;
+   clearInterval(probe);
+   if(state===-1&&!retried){retried=true;command("playVideo");return}
+   if(![0,1,2,3,5].includes(state))return;
+   if(state!==3)clearTimeout(timer);
+   const title=d.info?.videoData?.title;
+   if(title)current.title=String(title).slice(0,180);
+   mediaTitle.textContent=current.title;mediaInfo.textContent=[d.info?.videoData?.author,({0:"Ended",1:"Playing",2:"Paused",3:"Buffering",5:"Ready"})[state]].filter(Boolean).join(" - ");
+   status.textContent=({0:"Ended",1:"Playing",2:"Paused",3:"Buffering",5:"Ready"})[state]+" - "+current.title;
+ });
+ el("ytStop").onclick=stop;
+ el("ytPlay").onclick=()=>play(youtubeId(el("ytUrl").value));
+ el("ytRetry").onclick=()=>play(last||youtubeId(el("ytUrl").value));
+ el("ytToggle").onclick=()=>{if(current)command(status.textContent.startsWith("Playing")?"pauseVideo":"playVideo")};
+ async function choose(step){
+   const r=await alexCall("yt-step",step);
+   if(r?.id)play(r.id);else status.textContent="No more results. Try a new search.";
+ }
+ el("ytPrev").onclick=()=>choose(-1);el("ytNext").onclick=()=>choose(1);
+ el("ytSearch").onclick=async()=>{
+   const q=el("ytQuery").value.trim();if(!q)return;
+   el("ytSearch").disabled=true;status.textContent="Searching YouTube...";
+   try{const r=await alexCall("yt-search",q);if(r?.id)play(r.id);else status.textContent="No video found."}
+   catch{status.textContent="Search unavailable. Try again."}finally{el("ytSearch").disabled=false}
+ };
+ el("ytQuery").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();el("ytSearch").click()}};
+}
+
+
+{
+ document.body.classList.add("studio");
+ function look(bright){
+   document.body.classList.toggle("bloom",bright);
+   if(bright){
+     for(const [k,val] of Object.entries({surface:"#eef2ff",fg:"#18264b",glass:"#ffffffee",glow:"#cedcff",orbA:"#0075bf",orbB:"#713df0",accent:"#315edb",ink:"#18264b",rail:"#ffffff",bg:"#eef2ff",muted:"#435787"}))document.body.style.setProperty("--"+k,val,"important");
+   }else{document.body.style.removeProperty("--muted");applyPalette()}
+   $("switchLook").textContent=bright?"Night":"Daylight";
+   localStorage.setItem("a3-look",bright?"day":"night");
+ }
+ look(localStorage.getItem("a3-look")==="day");
+ $("switchLook").onclick=()=>look(!document.body.classList.contains("bloom"));
+ for(const key of ["themePick","accentPick"])$(key).addEventListener("change",()=>look(false));
+ $("micQuick").onclick=()=>{tab("voice");$("testInput").scrollIntoView({block:"center"});$("testInput").click()};
+ $("quickSearch").onclick=()=>{tab("music");$("music").scrollTop=0};
+ $("quickPC").onclick=()=>tab("pc");
+ $("quickWeather").onclick=()=>tab("weather");
+ $("quickChat").onclick=()=>tab("chat");
+ $("quickNotes").onclick=()=>tab("notes");
+ let sequence=0;
+ async function forecast(){
+   const city=$("alexCity").value.trim()||"Silchar",id=++sequence;
+   $("skyPlace").textContent=city;$("tempNow").textContent="Updating...";$("skyInfo").textContent="";$("alexForecast").textContent="";
+   let timer;
+   try{
+     const d=await Promise.race([alexCall("alex-weather",city),new Promise((_,reject)=>timer=setTimeout(()=>reject(Error("Weather timed out. Try again.")),12000))]);
+     if(sequence!==id)return;
+     if(d.error||!Number.isFinite(d.temperature_2m))throw Error(d.error||"Weather unavailable");
+     $("skyPlace").textContent=d.city+", "+d.country;$("tempNow").textContent=Math.round(d.temperature_2m)+" \u00b0C";
+     $("skyInfo").textContent="Humidity "+d.relative_humidity_2m+"%    /    Wind "+d.wind_speed_10m+" km/h";
+     $("alexForecast").textContent="Updated "+new Date().toLocaleTimeString();
+   }catch(e){if(id===sequence){$("tempNow").textContent="Unavailable";$("skyInfo").textContent=e.message}}
+   finally{clearTimeout(timer)}
+ }
+ $("alexWeather").onclick=forecast;
+ $("alexCity").onkeydown=e=>{if(e.key==="Enter")forecast()};
+ document.querySelectorAll("#cityRow button").forEach(b=>b.onclick=()=>{$("alexCity").value=b.textContent;forecast()});
+}
+
+{
+ const player=$("localAudio"),files=$("localFiles"),title=$("localTitle");
+ let tracks=[],index=-1,url;
+ function clearTrack(){
+   player.pause();player.removeAttribute("src");player.load();
+   if(url)URL.revokeObjectURL(url);url=null;
+ }
+ function select(n){
+   if(!tracks.length){title.textContent="Choose audio files first.";return}
+   clearTrack();index=(n+tracks.length)%tracks.length;
+   if($("ytPlayer").firstElementChild)$("ytStop").click();
+   url=URL.createObjectURL(tracks[index]);player.src=url;
+   title.textContent=(index+1)+" / "+tracks.length+"   "+tracks[index].name;
+   player.play().catch(()=>{if(player.error)title.textContent="File unavailable. Try Next."});
+ }
+ files.onchange=()=>{if(!files.files.length)return;tracks=Array.from(files.files);select(0)};
+ $("localNext").onclick=()=>select(index+1);
+ $("localPrev").onclick=()=>select(index-1);
+ $("localClear").onclick=()=>{clearTrack();tracks=[];index=-1;files.value="";title.textContent="Choose songs from this PC"};
+ player.onended=()=>{if(index+1<tracks.length)select(index+1)};
+ window.addEventListener("pagehide",clearTrack);
+}
+// Phase 3: reuse existing authenticated chat IPC.
+let quiz=[],quizIndex=0,quizScore=0;
+async function study(quizMode){const q=$("studyQuestion").value.trim();if(!q)return;const out=$("studyAnswer");out.textContent="Thinking...";$("quizReply").hidden=$("quizNext").hidden=true;try{const d=await alexCall("alex-chat",$("studySubject").value+": "+(quizMode?"Return only JSON array of exactly three objects with question, answer, explanation strings for this topic: ":"Explain step by step, with examples: ")+q);if(d.error)throw Error(d.error);if(!quizMode){out.textContent=d.answer;return;}quiz=JSON.parse(d.answer.replace(/^\s*```(?:json)?|\`\`\`\s*$/g,"").trim());if(!Array.isArray(quiz)||quiz.length!==3||!quiz.every(x=>typeof x.question==="string"&&typeof x.answer==="string"&&typeof x.explanation==="string"))throw Error("Quiz format invalid. Try again.");quizIndex=quizScore=0;out.textContent=quiz[0].question;$("quizReply").hidden=$("quizNext").hidden=false;}catch(e){out.textContent=e.message;}}
+$("studyAsk").onclick=()=>study(false);$("studyQuiz").onclick=()=>study(true);
+$("quizNext").onclick=()=>{const x=quiz[quizIndex],r=$("quizReply").value.trim();if(!x||!r)return;if(r.toLowerCase()===x.answer.trim().toLowerCase())quizScore++;$("quizReply").value="";quizIndex++;$("studyAnswer").textContent="Expected: "+x.answer+"\n"+x.explanation+"\n\n"+(quiz[quizIndex]?quiz[quizIndex].question:"Quiz complete. Exact matches: "+quizScore+"/3");if(quizIndex===3)$("quizReply").hidden=$("quizNext").hidden=true;};
+$("supportAsk").onclick=async()=>{const q=$("supportQuestion").value.trim();if(!q)return;$("supportAnswer").textContent="Thinking...";try{const d=await alexCall("alex-chat","AlexAI troubleshooting support. Answer in the user's language, do not invent account access: "+q);$("supportAnswer").textContent=d.error||d.answer;}catch(e){$("supportAnswer").textContent=e.message;}};
+$("newsRead").onclick=async()=>{const el=$("newsList");el.textContent="Loading...";try{const d=await alexCall("alex-news",{region:$("newsRegion").value,language:newsLanguage.value});el.replaceChildren();if(d.error)throw Error(d.error);for(const title of d.titles){const p=document.createElement("p");p.textContent=title;el.append(p);}}catch(e){el.textContent=e.message;}};
+const noteDelete=document.createElement("button"),noteExport=document.createElement("button");
+noteDelete.textContent="Delete selected note";noteExport.textContent="Export notes (JSON)";
+$("noteNew").after(noteDelete,noteExport);
+function deleteNote(){if(noteId===null){toast("Select a note to delete");return;}if(!window.confirm("Delete selected note?"))return;notes=notes.filter(n=>n.id!==noteId);localStorage.setItem("alex-notes-v3",JSON.stringify(notes));noteId=null;$("noteBody").value="";renderNotes();toast("Note deleted");}
+noteDelete.onclick=deleteNote;
+noteExport.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(notes,null,2));toast("Notes backup copied as JSON");}catch{toast("Backup copy failed");}};
+noteExport.textContent="Copy JSON backup";
+const newsLanguage=document.createElement("select");for(const [value,label] of [["en","English"],["hi","Hindi"]]){const o=document.createElement("option");o.value=value;o.textContent=label;newsLanguage.append(o);}$("newsRegion").after(newsLanguage);
+let notes=[];try{notes=JSON.parse(localStorage.getItem("alex-notes-v3")||"[]");}catch{}let noteId=null;
+function renderNotes(){const el=$("noteList");el.replaceChildren();for(const n of notes.filter(n=>n.body.toLowerCase().includes($("noteSearch").value.toLowerCase()))){const b=document.createElement("button");b.textContent=n.body.slice(0,90);b.onclick=()=>{noteId=n.id;$("noteBody").value=n.body;};el.append(b);}}
+function saveNote(body){if(!body.trim())return;const n={id:noteId||Date.now(),body};notes=[n,...notes.filter(x=>x.id!==n.id)];localStorage.setItem("alex-notes-v3",JSON.stringify(notes));noteId=null;$("noteBody").value="";renderNotes();}
+$("noteSave").onclick=()=>saveNote($("noteBody").value);$("noteNew").onclick=()=>{noteId=null;$("noteBody").value="";};$("noteSearch").oninput=renderNotes;renderNotes();
+$("alexApple").onclick=()=>{$("alexAuthStatus").textContent="Apple OAuth requires provider and callback setup. Email login available.";};$("vipOpen").onclick=()=>$("vipDialog").showModal();$("vipDone").onclick=()=>$("vipDialog").close();

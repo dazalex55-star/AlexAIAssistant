@@ -51,7 +51,7 @@ function languageInstructions(value) {
     id === "hi-Latn"
       ? "Understand spoken and typed requests in Hindi, English or Hinglish. Always reply in Hinglish: natural spoken Hindi mixed with English words, written only in Latin (Roman) letters, never in Devanagari."
       : id === "auto"
-        ? "Reply in the language of the latest spoken or typed request, regardless of the screen language."
+        ? "Default to English (India). Understand Hindi, English and Hinglish, and reply naturally in the language of the latest request. Use Roman Hindi for Hinglish. Ask for clarification when meaning is ambiguous. Honor the user's explicit language choice regardless of screen language."
         : "Expect spoken and typed requests in " +
           name(id) +
           " and reply in " +

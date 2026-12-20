@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; object-src 'none'"
+      content="default-src 'self'; object-src 'none'; media-src 'self' blob:; frame-src https://www.youtube-nocookie.com; img-src 'self' data:"
     />
     <title>AlexAI Assistant</title>
     <link rel="stylesheet" href="jiwa.css" />
@@ -12,35 +12,28 @@
   <body>
     <aside>
       <strong
-        ><svg viewBox="0 0 32 32">
-          <path
-            fill="currentColor"
-            stroke="none"
-            d="M1 27 13 4Q16 -1 19 4L31 27 17 21 10 25 16 11 7 27Z"
-          />
-          <circle fill="currentColor" cx="16" cy="27" r="2" /></svg
-        >AlexAI Assistant</strong
+        ><img src="../assets/jiwa.png" width="32" height="32" alt="A3">AlexAI Assistant</strong
       >
       <nav>
         <button data-tab="home" class="selected">
           <i data-icon="home"></i>Home</button
-        ><button data-tab="voice"><i data-icon="mic"></i>Voice</button
-        ><button data-tab="models"><i data-icon="link"></i>Connections</button
-        ><button data-tab="history"><i data-icon="clock"></i>Activity</button>
-      </nav>
+        ><button data-tab="voice"><i data-icon="mic"></i>Voice Orb</button
+        ><button data-tab="models"><i data-icon="link"></i>Profile / Login</button
+        ><button data-tab="history"><i data-icon="clock"></i>Devices</button>
+      <button data-tab="chat">AI Chat</button><button data-tab="pc">PC Control</button><button data-tab="music">YouTube &amp; Music</button><button data-tab="alarms">Alarms</button><button data-tab="weather">Weather</button><button data-tab="smart">Smart Home</button><button data-tab="study">Study Hub</button><button data-tab="news">India &amp; City News</button><button data-tab="notes">Notes</button><button data-tab="support">24/7 AI Support</button></nav>
       <div class="push"></div>
       <button id="barToggle" data-op="bar" aria-pressed="false">
         <i data-icon="float"></i>Floating bar
         <span aria-hidden="true"></span></button
       ><button data-op="main"><i data-icon="settings"></i>Settings</button>
-      <div class="theme">
+      <button id="paletteSettings" type="button">Theme &amp; Accent</button><div class="theme">
         <button data-theme="light">Light</button
         ><button data-theme="dark">Dark</button
         ><button data-theme="system">Auto</button>
       </div>
     </aside>
     <main>
-      <header>
+      <header><button id="switchLook">Night</button><button id="personaToggle" type="button" aria-label="Switch assistant voice">ALEX / ANI</button>
         <button data-tab="models" id="model">Local commands</button
         ><span class="push"></span><span id="hands" hidden>Hands-free</span>
         <div id="updates">
@@ -75,12 +68,12 @@
             </div>
           </div>
         </div>
-        <span id="privacy">Mic off</span
+        <button id="palette" type="button" title="Theme and accent">Theme &amp; Color</button><span id="privacy">Mic off</span
         ><button data-op="stop" id="stop">■ Stop <kbd>Esc</kbd></button>
       </header>
       <section id="home">
         <div class="center">
-          <div id="wave"></div>
+          <div id="orbShell"><canvas id="orbCanvas" width="480" height="480"></canvas><div id="wave"></div></div><div id="alexVoicePhase" role="status">Standby</div>
           <h1 id="state">What can I do for you?</h1>
           <p id="hint">Type a command or use the microphone.</p>
           <form>
@@ -101,7 +94,8 @@
               <i data-icon="arrow"></i>
             </button>
           </form>
-          <div class="examples">
+          <div id="liveStrip"><meter min="0" max="100" value="0" id="signal" aria-label="Input level"></meter><span id="micNow">Waiting for audio</span><span id="lastWords">Try Hello Alex</span></div>
+<div id="launchpad"><button type="button" id="quickSearch"><b class="badgee45488">&#9835;</b>Music player</button><button type="button" id="micQuick"><b class="badge066abe">&#9673;</b>Mic test</button><button type="button" id="quickWeather"><b class="badgecf7406">&#9728;</b>Weather</button><button type="button" id="quickChat"><b class="badge7854d5">&#10022;</b>AI Chat</button><button type="button" id="quickPC"><b class="badge008480">&#9635;</b>PC controls</button><button type="button" id="quickNotes"><b class="badge3967d7">&#9998;</b>Notes</button></div><div class="examples"><button data-command="play music">Play Music</button><button data-command="open youtube">Open YouTube</button><button data-tab="pc">PC Controls</button><button data-command="play pause">Stop / Pause</button>
             <button data-text="Notepad kholo">Open Notepad</button
             ><button data-text="show numbers">Show numbers</button
             ><button data-text="YouTube par AI tutorials search karo">
@@ -119,8 +113,20 @@
       </section>
       <section id="voice" hidden>
         <h1>Voice</h1>
+        <article id="micCheck"><h2>Microphone check</h2>
+          <meter id="inputPeak" min="0" max="100" value="0" aria-label="Microphone peak"></meter>
+          <p id="micStats">Waiting for listener data</p>
+          <button id="enableLocalMic" type="button">Enable Hey Alex on this device</button> <button id="testInput" type="button">Test mic for 5 seconds</button>
+          <p role="status" id="micResult">Speak normally. This test measures signal level only.</p>
+        </article>
         <p>Wake AlexAI Assistant once, then give follow-up commands.</p>
-        <article id="spaceCard">
+        <article id="musicDictionary"><h2>Music dictionary</h2>
+<p>Correct song and artist names in voice requests and YouTube searches. Use one pair per line. Clear and save to reset.</p>
+<label for="musicWords">Heard = intended</label><br><textarea rows="3" cols="28" id="musicWords" maxlength="6000" placeholder="alfhaz = Alfaaz"></textarea>
+<button type="button" id="saveWords">Save corrections</button>
+<div><input id="wordsQuery" aria-label="Test a music search" placeholder="alfhaz karaoke" maxlength="200"><button type="button" id="previewWords">Preview saved result</button></div>
+<p id="wordsFeedback" role="status"></p></article>
+<article id="spaceCard">
           <label
             ><input type="checkbox" id="spaceShortcuts" /> Use Space
             shortcuts</label
@@ -182,7 +188,7 @@
         </article>
       </section>
       <section hidden id="models">
-        <h1>Connections</h1>
+        <h1>Profile / Login</h1><article><input id="alexEmail" type="email" placeholder="Email"><input id="alexPassword" type="password" placeholder="Password"><button id="alexLogin">Sign in</button><button id="alexSignup">Sign up</button><button id="alexLogout">Sign out</button><button id="alexGoogle" type="button">Continue with Google</button><button id="alexApple" type="button">Continue with Apple</button><button id="vipOpen" type="button">VIP Pass</button><p>Free tier: planned 20 AI chats/day; local commands free. Cloud limits depend on backend.</p><p id="alexAuthStatus"></p></article>
         <article id="desktopCard">
           <label
             ><input type="checkbox" id="shareDesktop" /> Share desktop context
@@ -264,7 +270,10 @@
         <button id="clear">Clear</button>
         <div id="feed" role="log"></div>
       </section>
-    </main>
+    <section id="chat" hidden><h1>AI Chat</h1><p class="alex-sub">Ask Alex anything. Speak from Home or type here.</p><button id="alexChatLogin">Sign in to AlexAI</button><textarea id="alexQuestion" placeholder="Ask anything"></textarea><button id="alexAsk">Send</button><div id="alexHistory" aria-live="polite"></div><pre id="alexAnswer"></pre></section><section id="pc" hidden><h1>PC Control</h1><p class="alex-sub">Control your desktop by voice or quick actions.</p><button data-command="open notepad">Open Notepad</button><button data-command="open chrome">Open Chrome</button><button data-command="open calculator">Calculator</button><button data-command="open youtube">YouTube</button><button data-command="volume up">Volume up</button><button data-command="volume down">Volume down</button><button data-command="mute">Mute</button></section><section id="music" hidden><h1>Music</h1><article id="localDeck"><strong>On this PC</strong><p id="localTitle">Choose songs from this PC</p><audio id="localAudio" controls preload="metadata"></audio><input id="localFiles" type="file" accept="audio/*" multiple aria-label="Choose music files"><div><button id="localPrev">Previous</button> <button id="localNext">Next</button> <button id="localClear">Clear queue</button></div></article><h2>YouTube</h2><div><label for="ytQuery">Search YouTube</label> <input id="ytQuery" maxlength="200" placeholder="Song, artist or video"><button id="ytSearch">Search &amp; play</button></div><div><label for="ytUrl">YouTube video link</label><input id="ytUrl" placeholder="https://www.youtube.com/watch?v=..."><button id="ytPlay">Play here</button><button id="ytStop">Close player</button><div><button id="ytPrev">Previous video</button><button id="ytToggle">Play / Pause video</button><button id="ytNext">Next video</button><button id="ytRetry">Retry video</button></div><p id="ytStatus" role="status"></p><div id="ytPlayer"></div></div><p class="alex-sub">Your voice-controlled playback controls.</p><button data-command="open spotify">Open Spotify</button><button data-command="play pause">Play / Pause</button><button data-command="next track">Next track</button><button data-command="previous track">Previous track</button><button data-command="close spotify">Close Spotify</button></section><section id="alarms" hidden><h1>Alarms</h1><label>Timer in minutes <input id="alarmMinutes" type="number" min="1" max="1440" value="5"></label><button id="alarmStart">Start timer</button><button id="alarmCancel">Cancel</button><p id="alarmStatus" role="status"></p><h2>Personal notes</h2><textarea id="alexNotes" placeholder="Write a note"></textarea><button id="alexSaveNote">Save note</button></section><section id="weather" hidden><h1>Weather</h1><input id="alexCity" value="Silchar"><button id="alexWeather">Get weather</button><div id="sky"><span id="skyPlace">Silchar</span><strong id="tempNow">Weather</strong><div id="skyInfo"></div></div><div id="cityRow"><button>Silchar</button><button>Guwahati</button><button>Kolkata</button><button>Delhi</button><button>Mumbai</button></div><pre id="alexForecast"></pre></section><section id="smart" hidden><h1>Smart Home</h1><button id="alexDevices">Refresh devices</button><div id="alexDeviceList"></div></section><section id="study" hidden><h1>Study Hub</h1><article><label>Subject <select id="studySubject"><option>NCERT</option><option>CBSE</option><option>JEE</option><option>UPSC</option><option>Coding</option></select></label><textarea id="studyQuestion" placeholder="Ask a doubt or enter a quiz topic"></textarea><button id="studyAsk">Explain</button><button id="studyQuiz">3-question quiz</button><pre id="studyAnswer" aria-live="polite" style="white-space:pre-wrap"></pre><input id="quizReply" placeholder="Your answer" hidden><button id="quizNext" hidden>Submit answer</button></article></section>
+<section id="news" hidden><h1>India &amp; City News</h1><select id="newsRegion"><option>India</option><option>Silchar Assam</option></select><button id="newsRead">Fetch and read headlines</button><div id="newsList" aria-live="polite"></div></section>
+<section id="notes" hidden><h1>Notes</h1><article><input id="noteSearch" placeholder="Search notes"><textarea id="noteBody" placeholder="Write a note or say note likho"></textarea><button id="noteSave">Save note</button><button id="noteNew">New note</button><p>Local storage. Cloud sync not configured.</p><div id="noteList"></div></article></section>
+<section id="support" hidden><h1>24/7 AI Support</h1><article><p>AI troubleshooting in Hindi or English. Not a human support agent.</p><textarea id="supportQuestion" placeholder="Describe the problem"></textarea><button id="supportAsk">Ask support</button><pre id="supportAnswer" style="white-space:pre-wrap" aria-live="polite"></pre></article></section></main><div id="alexRight"><article class="glass"><h3>AI Conversation</h3><div id="sideMessages" aria-live="polite">Start a conversation</div><div class="sideInput"><input id="sideQuestion" placeholder="Ask AlexAI"><button id="sideSend">Send</button></div></article><article class="glass"><h3>Media Player</h3><div class="mediaArt">♫</div><b id="mediaTitle">No verified track</b><p>Browser media controls</p><div class="mediaButtons"><button data-command="previous track">Previous</button><button data-command="play pause">Play / Pause</button><button data-command="next track">Next</button></div><button data-command="volume down">Volume −</button><button data-command="volume up">Volume +</button><button id="sideClose">Close YouTube tab</button></article></div><dialog id="vipDialog"><h2>VIP Pass</h2><p>Future premium features showcase. Not available for purchase.</p><button id="vipDone">Close</button></dialog><dialog id="paletteDialog"><h2>Theme &amp; Accent</h2><label>Background<select id="themePick"><option>Midnight Navy</option><option>Deep Obsidian Black</option><option>Cyber Slate Dark</option><option>Frosted Light Mode</option><option>Pure OLED Dark</option></select></label><label>Accent<select id="accentPick"><option>Cyan-Violet</option><option>Emerald-Teal</option><option>Sunset Gold-Amber</option><option>Ruby-Crimson</option><option>Electric Blue</option></select></label><button id="paletteDone">Done</button></dialog>
     <dialog>
       <h2>Enable Hey Alex?</h2>
       <p id="consent"></p>

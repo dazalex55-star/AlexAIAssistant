@@ -17,9 +17,9 @@ test("standby ignores incidental commands", () => {
 test("wake and follow-ups expire after silence", () => {
   const s = new Listener();
   assert.equal(s.hear("Hey Alex", 0), "wake");
-  assert.equal(s.hear("open calculator", 29000), "open calculator");
-  assert.equal(s.hear("scroll down", 46000), "scroll down");
-  assert.equal(s.hear("open chrome", 76001), undefined);
+  assert.equal(s.hear("open calculator", 14000), "open calculator");
+  assert.equal(s.hear("scroll down", 28000), "scroll down");
+  assert.equal(s.hear("open chrome", 43001), undefined);
 });
 test("combined, capability question, sleep and stop", () => {
   const s = new Listener();

@@ -126,6 +126,7 @@ function paint(d) {
       : "Jiwa asks before some actions. Turn on hands-free to let it do everything you ask.";
   $("analyticsCard").hidden = !d.analyticsSupported;
   $("analytics").checked = !!d.analyticsEnabled;
+  if(current.wake!==d.wake)void pilot.send("voice-ui",d.wake);
   current = d;
   const names = {
     gemini: "Gemini Live",
@@ -183,11 +184,11 @@ function paint(d) {
     lab = false;
     dictating = false;
   }
-  const wake = d.wake !== "off",
+  const wake = ["standby","awake","speaking","armed"].includes(d.wake),
     listening = d.voice || dictating || d.wake === "awake";
-  $("privacy").textContent = d.wake === "starting" ? "Mic starting" : listening ? "Mic on - Listening" : wake ? "MIC ON \u00b7 HEY "+name.toUpperCase() : "Mic off";
+  $("privacy").textContent = d.wake === "recovering" ? "Mic reconnecting" : d.wake === "starting" ? "Mic starting" : listening ? "Mic on - Listening" : wake ? "MIC ON \u00b7 HEY "+name.toUpperCase() : "Mic off";
   $("privacy").classList.toggle("on", wake || listening);
-  $("state").textContent = d.wake === "starting" ? "Starting microphone..." : listening ? "Listening..." : d.active ? "Working..." : wake ? 'Say "Hey '+name+'"' : "What can I do for you?";
+  $("state").textContent = d.wake === "speaking" ? "Speaking…" : d.wake === "recovering" ? "Reconnecting microphone…" : d.wake === "starting" ? "Starting microphone..." : listening ? "Listening..." : d.active ? "Working..." : wake ? 'Say "Hey '+name+'"' : "What can I do for you?";
   $("hint").textContent = d.startingMic
     ? "Wait for Listening before speaking."
     : d.muted
@@ -275,7 +276,48 @@ let micMax=0,micSamples=0,micTimeout;
 const micMeter=$("inputPeak"),micStats=$("micStats");
 $("enableLocalMic").onclick=()=>action(current.wake && current.wake!=="off"?"wake-off":"enable-local-mic");
 $("testInput").onclick=()=>{micMax=micSamples=0;$("micResult").textContent="Listening for 5 seconds...";setTimeout(()=>$("micResult").textContent=micSamples?"Peak "+micMax+"%":"No listener data",5000);};
+let acknowledgement;
 pilot.transcript((s) => {
+  if(s==="ACK_STOP"){acknowledgement?.stop();return;}
+  if(s.startsWith("ACK_AUDIO ")){
+    acknowledgement?.stop();
+    const {id,data}=JSON.parse(s.slice(10));
+    const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:"audio/mpeg"}));
+    const audio=new Audio(url);
+    const clip=acknowledgement={stop(){
+      audio.pause();URL.revokeObjectURL(url);
+      if(clip===acknowledgement)acknowledgement=null;
+    }};
+    const signal=stage=>{
+      if(clip!==acknowledgement)return;
+      if(stage!=="playing")clip.stop();
+      void pilot.send("cached-audio",{id,stage});
+    };
+    audio.onplaying=()=>signal("playing");
+    audio.onended=()=>signal("ended");
+    audio.onerror=()=>signal("failure");
+    audio.play().catch(()=>signal("failure"));return;
+  }
+  if(s==="ALARMS_CHANGED"){showAlarms();return;}
+  if(s.startsWith("VOICE_ACTION ")){
+    const {action,value,id}=JSON.parse(s.slice(13));
+    const report=ok=>pilot.send("voice-result",{id,ok});
+    if(action==="note"){
+      try{noteId=null;saveNote(value);report(JSON.parse(localStorage.getItem("alex-notes-v3"))[0]?.body===value);tab("notes");}catch{report(false);}
+    }else if(action==="video"&&/^[A-Za-z0-9_-]{11}$/.test(value)){
+      const status=$("ytStatus");
+      const observer=new MutationObserver(()=>{
+        const msg=status.textContent;
+        if(/^(Playing|YouTube error|Playback unconfirmed|Player closed)/.test(msg)){
+          observer.disconnect();report(msg.startsWith("Playing"));
+        }
+      });
+      observer.observe(status,{childList:true,subtree:true,characterData:true});
+      setTimeout(()=>observer.disconnect(),12000);
+      tab("music");$("ytUrl").value="https://www.youtube.com/watch?v="+value;$("ytPlay").click();
+    }else report(false);
+    return;
+  }
   if(s.startsWith("VOICE_REPLY ")){const d=JSON.parse(s.slice(12));for(const id of ["sideMessages","alexHistory"]){const h=$(id);if(!h)continue;if(h.textContent==="Start a conversation")h.textContent="";for(const [cls,value] of [["alex-user",d.question],["alex-reply",d.answer]]){const el=document.createElement("div");el.className=cls;el.textContent=value;h.append(el);}h.scrollTop=h.scrollHeight;}return;}
 
   if(s.startsWith("AGENT_GOAL ")){tab("agent");$("agentGoal").value=s.slice(11);$("agentPlan").click();return;}
@@ -344,11 +386,25 @@ document.querySelector("form").onsubmit = async (e) => {
 document.onkeydown = (e) => {
   if (e.key === "Escape" && !dialog.open) action("stop");
 };
-action("enable-local-mic");
+action("state");
 for (const b of all("[data-command]")) b.onclick = () => action("send", b.dataset.command);
-let alexAlarm;
-$("alarmStart").onclick=()=>{const n=Number($("alarmMinutes").value);if(!Number.isFinite(n)||n<1||n>1440)return;clearTimeout(alexAlarm);$("alarmStatus").textContent="Timer set for "+n+" minutes";alexAlarm=setTimeout(()=>{$("alarmStatus").textContent="Time is up";toast("Time is up");if(window.speechSynthesis)window.speechSynthesis.speak(new SpeechSynthesisUtterance("Time is up"));},n*60000);};
-$("alarmCancel").onclick=()=>{clearTimeout(alexAlarm);$("alarmStatus").textContent="Timer cancelled";};
+async function showAlarms(){
+ const entries=await alexCall("alarm-list");
+ if(!Array.isArray(entries))return;
+ $("alarmStatus").textContent=entries.length?entries.map(x=>new Date(x.at).toLocaleString()).join(" · "):"No alarms";
+ $("alarmCancel").disabled=!entries.length;
+ $("alarmCancel").textContent="Cancel next alarm";
+}
+async function scheduleTimer(n){
+ if(!Number.isInteger(n)||n<1||n>1440)throw Error("Enter 1–1440 whole minutes.");
+ const saved=await alexCall("alarm-add",n);
+ if(!saved?.id)throw Error("Could not save timer");
+ await showAlarms();
+}
+$("alarmStart").onclick=()=>scheduleTimer(Number($("alarmMinutes").value)).catch(e=>toast(e.message));
+$("alarmCancel").onclick=async()=>{const entries=await alexCall("alarm-list");if(entries?.length)await alexCall("alarm-delete",entries[0].id);await showAlarms();};
+showAlarms();
+window.addEventListener("focus",showAlarms);
 async function alexCall(op,data){return pilot.send(op,data);}
 async function alexAuth(signup){const password=$("alexPassword").value;$("alexPassword").value="";const d=await alexCall("alex-auth",{email:$("alexEmail").value,password,signup});$("alexAuthStatus").textContent=d.error||d.message;}
 $("alexLogin").onclick=()=>alexAuth(false);
@@ -528,7 +584,7 @@ $("deviceAdd").onclick=()=>{const name=$("deviceName").value.trim();if(!name)ret
 
 let agentPlan=[],agentBusy=false;
 $("agentPlan").onclick=()=>{if(agentBusy)return;const goal=$("agentGoal").value.trim();agentPlan=[];const study=goal.match(/(?:study|research|explain)\s+(.+?)(?=,|\band save\b|$)/i);if(study)agentPlan.push({kind:"study",label:"Generate study summary",arg:study[1]});if(study&&/save.*(?:note|summary)/i.test(goal))agentPlan.push({kind:"note",label:"Save generated summary to Notes"});const timer=goal.match(/(\d+)\s*[- ]?minute(?:s)?\s*(?:study\s*)?timer/i);if(timer&&Number(timer[1])>=1&&Number(timer[1])<=1440)agentPlan.push({kind:"timer",label:"Start "+timer[1]+" minute timer",arg:Number(timer[1])});if(/weather/i.test(goal))agentPlan.push({kind:"weather",label:"Get current city weather"});if(/news/i.test(goal))agentPlan.push({kind:"news",label:"Read national and local news"});if(/open youtube/i.test(goal))agentPlan.push({kind:"youtube",label:"Open YouTube player tab"});$("agentSteps").replaceChildren();for(const step of agentPlan){const p=document.createElement("p");p.textContent="Pending: "+step.label;$("agentSteps").append(p);}$("agentRun").disabled=!agentPlan.length;const info=document.createElement("p");info.textContent="Only listed actions will run. Unsupported requests, including room scenes and absolute volume, are not executed.";$("agentSteps").append(info);};
-$("agentRun").onclick=async()=>{if(agentBusy||!agentPlan.length)return;agentBusy=true;$("agentRun").disabled=$("agentPlan").disabled=true;let summary="",count=0;try{for(const [i,step] of agentPlan.entries()){const row=$("agentSteps").children[i];row.textContent="Running: "+step.label;try{if(step.kind==="study"){const d=await alexCall("agent-study",step.arg);if(d.error||!d.answer)throw Error(d.error||"No summary");summary=d.answer;}else if(step.kind==="note"){if(!summary)throw Error("No summary");noteId=null;saveNote(summary);}else if(step.kind==="timer"){$("alarmMinutes").value=step.arg;$("alarmStart").click();}else if(step.kind==="weather"){const d=await alexCall("alex-weather","local");if(d.error)throw Error(d.error);row.dataset.detail=d.city+": "+d.temperature_2m+" C";}else if(step.kind==="news"){const d=await alexCall("alex-news",{region:"both",language:"en"});if(d.error)throw Error(d.error);}else if(step.kind==="youtube"){tab("music");}row.textContent="Done: "+step.label+(row.dataset.detail?" | "+row.dataset.detail:"");count++;}catch(e){row.textContent="Failed: "+e.message;break;}}await alexCall("agent-speak",count+" of "+agentPlan.length+" approved steps completed.");}finally{agentBusy=false;$("agentPlan").disabled=false;}};
+$("agentRun").onclick=async()=>{if(agentBusy||!agentPlan.length)return;agentBusy=true;$("agentRun").disabled=$("agentPlan").disabled=true;let summary="",count=0;try{for(const [i,step] of agentPlan.entries()){const row=$("agentSteps").children[i];row.textContent="Running: "+step.label;try{if(step.kind==="study"){const d=await alexCall("agent-study",step.arg);if(d.error||!d.answer)throw Error(d.error||"No summary");summary=d.answer;}else if(step.kind==="note"){if(!summary)throw Error("No summary");noteId=null;saveNote(summary);}else if(step.kind==="timer"){$("alarmMinutes").value=step.arg;await scheduleTimer(Number(step.arg));}else if(step.kind==="weather"){const d=await alexCall("alex-weather","local");if(d.error)throw Error(d.error);row.dataset.detail=d.city+": "+d.temperature_2m+" C";}else if(step.kind==="news"){const d=await alexCall("alex-news",{region:"both",language:"en"});if(d.error)throw Error(d.error);}else if(step.kind==="youtube"){tab("music");}row.textContent="Done: "+step.label+(row.dataset.detail?" | "+row.dataset.detail:"");count++;}catch(e){row.textContent="Failed: "+e.message;break;}}await alexCall("agent-speak",count+" of "+agentPlan.length+" approved steps completed.");}finally{agentBusy=false;$("agentPlan").disabled=false;}};
 
 for(const b of $("agentPresets").querySelectorAll("button"))b.onclick=()=>{if(agentBusy)return;$("agentGoal").value=b.dataset.goal;$("agentPlan").click();};
 for(const b of $("supportPresets").querySelectorAll("button"))b.onclick=()=>{$("supportQuestion").value=b.textContent;$("supportAsk").click();};

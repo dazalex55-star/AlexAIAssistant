@@ -19,13 +19,13 @@ class Listener {
       return command;
     }
     if (!command && (!prefix || s)) return;
-    this.until = now + 30000;
+    this.until = now + 15000;
     return command || "wake";
   }
   // A phrase heard without enough confidence never runs. Stop still stops.
   // A command said with the wake words is named back, so the person can say
   // it again. Anything else, such as noise near the wake words, is ignored.
-  question(raw, now=Date.now()) { const s=raw.trim(); const lower=s.toLowerCase(); const prefix=spec.wake.find(p=>lower.startsWith(p+" ")); if(!prefix && now>=this.until)return; const q=prefix?s.slice(prefix.length).trim():s; if(!q)return; this.until=now+30000; return q; }
+  question(raw, now=Date.now()) { const s=raw.trim(); const lower=s.toLowerCase(); const prefix=spec.wake.find(p=>lower.startsWith(p+" ")); if(!prefix && now>=this.until)return; const q=prefix?s.slice(prefix.length).trim():s; if(!q)return; this.until=now+15000; return q; }
   doubt(raw) {
     const s = raw
       .trim()

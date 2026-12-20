@@ -452,7 +452,7 @@ function youtubeId(value){try{const u=new URL(value);if(u.protocol!=="https:")re
  $("quickNotes").onclick=()=>tab("notes");
  let sequence=0;
  async function forecast(){
-   const city=$("alexCity").value.trim()||"Silchar",id=++sequence;
+   const city=$("alexCity").value.trim()||"local",id=++sequence;
    $("skyPlace").textContent=city;$("tempNow").textContent="Updating...";$("skyInfo").textContent="";$("alexForecast").textContent="";
    let timer;
    try{
@@ -511,4 +511,4 @@ let notes=[];try{notes=JSON.parse(localStorage.getItem("alex-notes-v3")||"[]");}
 function renderNotes(){const el=$("noteList");el.replaceChildren();for(const n of notes.filter(n=>n.body.toLowerCase().includes($("noteSearch").value.toLowerCase()))){const b=document.createElement("button");b.textContent=n.body.slice(0,90);b.onclick=()=>{noteId=n.id;$("noteBody").value=n.body;};el.append(b);}}
 function saveNote(body){if(!body.trim())return;const n={id:noteId||Date.now(),body};notes=[n,...notes.filter(x=>x.id!==n.id)];localStorage.setItem("alex-notes-v3",JSON.stringify(notes));noteId=null;$("noteBody").value="";renderNotes();}
 $("noteSave").onclick=()=>saveNote($("noteBody").value);$("noteNew").onclick=()=>{noteId=null;$("noteBody").value="";};$("noteSearch").oninput=renderNotes;renderNotes();
-$("alexApple").onclick=()=>{$("alexAuthStatus").textContent="Apple OAuth requires provider and callback setup. Email login available.";};$("vipOpen").onclick=()=>$("vipDialog").showModal();$("vipDone").onclick=()=>$("vipDialog").close();
+$("alexApple").onclick=()=>{$("alexAuthStatus").textContent="Apple OAuth requires provider and callback setup. Email login available.";};$("vipSidebar").onclick=()=>$("vipDialog").showModal();$("vipOpen").onclick=()=>$("vipDialog").showModal();$("vipDone").onclick=()=>$("vipDialog").close();

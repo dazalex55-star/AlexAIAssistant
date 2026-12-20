@@ -179,7 +179,7 @@ function start(adapter) {
         const request=raw.replace(/^(?:hey|hi|hello|okay|ok) (?:alex|ani)\s*/i,"");
         if(!pending && !openingPage && /^(?:note likho|take a note)\s+|weather|aaj ki news sunao|news batao|latest news|^delete note$|^note delete karo$|^study hub/i.test(request)){
           pending=true;try{if(/^(?:delete note|note delete karo)$/i.test(request)){w.webContents.send("jiwa:transcript","NOTE_DELETE");speakReply("Select a note and confirm deletion.",true);}else if(/^(?:note likho|take a note)\s+/i.test(request)){w.webContents.send("jiwa:transcript","NOTE_SAVE "+request.replace(/^(?:note likho|take a note)\s+/i,""));speakReply("Note saved locally",true);}
-          else if(/weather/i.test(request)){const d=await require("./alex-cloud").weather("Silchar");speakReply("Silchar: "+d.temperature_2m+" degrees Celsius, humidity "+d.relative_humidity_2m+" percent.",true);}
+          else if(/weather/i.test(request)){const d=await require("./alex-cloud").weather(request.match(/weather\s+(?:in|for)\s+(.+)/i)?.[1]||"local");speakReply(d.city+": "+d.temperature_2m+" degrees Celsius, humidity "+d.relative_humidity_2m+" percent.",true);}
           else if(/news/i.test(request)){const result=await require("./alex-news").readout("both",/batao|sunao|aaj/i.test(request)?"hi":"en");speakReply(result.speech,true);}
           else{const d=await require("./alex-cloud").cloud("/chat",{message:"Study tutor: "+request});speakReply(d.answer,true);}}catch(e){notify("error",e.message);}finally{pending=false;}return;
         }

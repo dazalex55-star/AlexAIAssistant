@@ -101,46 +101,59 @@ function start(adapter) {
     chimed = now;
     pulse.webContents.send("jiwa:chime", kind);
   }
+  let wakeRetry=null, wakeHealth=null, wakeFailures=0;
   function disableWake() {
+    clearTimeout(wakeRetry);clearInterval(wakeHealth);wakeRetry=null;wakeHealth=null;
     clearTimeout(idle);
     wakeState = "off";
     if (listener) {
-      listener.kill();
-      listener = null;
+      const old=listener;listener=null;old.kill();
     }
   }
   function enableWake(cloud) {
     if (!windows || listener) return;
+    clearTimeout(wakeRetry);wakeRetry=null;
     wakeMode = cloud ? "live" : "local";
     const { Listener } = require("./wake");
     const session = new Listener();
     const { SystemRoot, APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, PATH } =
       process.env;
     const child = (listener = spawn(
-       "E:/AlexAI/WakeEngine/Scripts/python.exe", ["-u", script("wake-stream.py")],
+       "E:/AlexAI/WakeEngine/Scripts/python.exe", ["-u", script("wake-stream.py"), ...(process.env.ALEX_AUDIO_TEST==="1"?["--inject-audio"]:[])],
       {
         env: { ...process.env, PYTHONUTF8: "1" },
         windowsHide: true,
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: [process.env.ALEX_AUDIO_TEST==="1"?"pipe":"ignore", "pipe", "pipe"],
       },
     ));
+    if(process.env.ALEX_AUDIO_TEST==="1"){
+      const fs=require("node:fs"), file="E:/AlexAI/VoiceTests/inject-next.txt";
+      const poll=setInterval(()=>{if(listener!==child){clearInterval(poll);return;}if(speaker||pending)return;try{const value=fs.readFileSync(file,"utf8").trim();if(value){fs.unlinkSync(file);child.stdin.write(value+"\n");}}catch{}},300);
+    }
     wakeState = "starting";
     notify("wake", "Starting local speech recognition");
+    let lastBeat=Date.now(), ready=false;
     const failed = () => {
-      if (listener === child) {
-        disableWake();
-        notify(
-          "error",
-          "Streaming engine unavailable. Check microphone and model files.",
-        );
-      }
+      if (listener !== child) return;
+      disableWake();
+      const delay=wakeFailures++<3?1000:Math.min(30000,1000*2**Math.min(wakeFailures-3,5));
+      console.log("[watchdog] voice recovery scheduled",delay);
+      wakeRetry=setTimeout(()=>{wakeRetry=null;if(!w.isDestroyed()&&!listener)enableWake(cloud);},delay);
     };
+    if(process.env.ALEX_AUDIO_TEST!=="1"){
+      wakeHealth=setInterval(()=>{if(listener===child&&Date.now()-lastBeat>(ready?2000:60000))failed();},500);
+    }
     child.stderr?.on("data", b => console.error("[Alex voice]", String(b))); child.on("error", e => { console.error(e); failed(); });
     child.on("exit", failed);
     require("node:readline")
       .createInterface({ input: child.stdout })
       .on("line", async (line) => {
         if (listener !== child) return;
+        if (/^(TRANSCRIPT|HEARD) /.test(line)) {
+          const phrase=line.slice(line.indexOf(" ")+1).trim();
+          if(!phrase||/[^a-zA-Z0-9\u0900-\u097f\s.,!?-]/u.test(phrase)||/\b(.{3,40}?)\s+\1\s+\1/i.test(phrase))return;
+          if((speaker||Date.now()<voiceEchoUntil)&&!/^(?:(?:hey|hi|hello) (?:alex|ani)|stop|stop speaking)$/i.test(phrase))return;
+        }
         if (line.startsWith("TRANSCRIPT ")) {
           if (!w.isDestroyed()) w.webContents.send("jiwa:transcript","LOCAL_HEARD "+line.slice(11,191));
           return;
@@ -153,11 +166,12 @@ function start(adapter) {
           );
         };
         if(line.startsWith("MICLEVEL ")){
+          lastBeat=Date.now();
           if(!w.isDestroyed())w.webContents.send("jiwa:transcript",line.trim());
           return;
         }
         if (line.startsWith("ENGINE ")) { console.log(line); return; }
-        if (line.trim() === "READY" || line.trim() === "[Alex voice] microphone READY") { console.log("[Alex voice] microphone READY");
+        if (line.trim() === "READY" || line.trim() === "[Alex voice] microphone READY") { console.log("[Alex voice] microphone READY"); ready=true;lastBeat=Date.now();console.log("[watchdog] active");
           standby();
           return;
         }
@@ -177,6 +191,33 @@ function start(adapter) {
         if (!/^(?:hey|hi|hello|okay|ok) (?:alex|ani)\b/i.test(line.slice(6)) && Date.now() >= session.until && !(speaker && /^(stop|stop speaking|chup ho jao|bas karo)$/i.test(line.slice(6).trim()))) return; notify("wake", "Mic heard: " + line.slice(6));
         const raw = line.slice(6).trim();
         const request=raw.replace(/^(?:hey|hi|hello|okay|ok) (?:alex|ani)\s*/i,"");
+        console.log("[voice] authorized utterance:",request);
+        if(/^(stop|bye|goodbye|stop speaking|bas karo|chup ho jao)$/i.test(request)){
+          session.until=0;session.alarmUntil=0;session.songUntil=0;generation++;clearTimeout(idle);
+          if(speaker){const old=speaker;speaker=null;old.kill();}
+          standby();return;
+        }
+        const follow=()=>{if(listener!==child)return;session.until=Date.now()+15000;console.log("[voice] follow-up 15000ms");clearTimeout(idle);wakeState="awake";notify("wake","Listening for follow-up for 15 seconds");idle=setTimeout(()=>{session.until=0;standby();},15000);};
+
+        const natural=require("./natural-intent");
+        if(!pending&&!speaker&&!openingPage){
+          if(!request&&named){session.until=0;console.log("[voice] wake acknowledgement");speakReply("Yes sir",true,follow);return;}
+          if(/^(?:gaana|gana|song|music) (?:laga de|lagade|baja de|bajao|chalao)$|^(?:play (?:a |some )?(?:song|music))$/i.test(request)){
+            session.until=0;console.log("[voice] song clarification");speakReply(/gaana|gana|laga|baja/i.test(request)?"\u0915\u094c\u0928\u0938\u093e \u0917\u093e\u0928\u093e \u092c\u091c\u093e\u090a\u0901?":"Which song should I play?",true,()=>{follow();session.songUntil=session.until;});return;
+          }
+          if(request&&Date.now()<(session.songUntil||0)){
+            session.songUntil=0;pending=true;session.until=0;try{const ids=await require("./media-results").results(request);if(!ids.length)throw Error("No results");mediaIds=ids;mediaIndex=0;if(!w.isDestroyed())w.webContents.send("jiwa:transcript","MEDIA_VIDEO "+ids[0]);speakReply("Loading "+request,true,follow);}catch(e){speakReply("I could not find that song. Please try again.",true,follow);}finally{pending=false;}return;
+          }
+        }
+
+        if(!pending&&!speaker&&!openingPage&&(natural.alarmRequest(request)||Date.now()<(session.alarmUntil||0))){
+          const at=natural.alarmTime(request);
+          if(!at){session.alarmUntil=0;session.until=0;speakReply("Kitne baje ka alarm lagaun? Subah ya shaam?",true,()=>{follow();session.alarmUntil=session.until;});return;}
+          session.alarmUntil=0;session.until=0;
+          setTimeout(()=>{notify("done","Alarm: "+at.toLocaleTimeString());speakReply("Alarm baj raha hai.",true);},at.getTime()-Date.now());
+          notify("done","Alarm scheduled: "+at.toLocaleString());speakReply("Alarm set for "+at.toLocaleTimeString(),true,follow);return;
+        }
+
         if(!pending && /^agent\s+/i.test(request)){w.webContents.send("jiwa:transcript","AGENT_GOAL "+request.replace(/^agent\s+/i,""));speakReply("Review the agent plan on screen.",true);return;}
 
         if(!pending && !openingPage && /^(?:note likho|take a note)\s+|weather|aaj ki news sunao|news batao|latest news|^delete note$|^note delete karo$|^study hub/i.test(request)){
@@ -193,7 +234,16 @@ function start(adapter) {
             notify("wake","Speech stopped");return;
           }
         }
-         if(!pending && !openingPage && showLocalHelp(raw)) return; const sw=raw.match(/^(?:hey (?:alex|ani) )?switch to (alex|ani)$/i); if(sw && (/^hey /i.test(raw)||Date.now()<session.until)){setPersona(sw[1].toLowerCase());speakReply("Hello, I am "+persona,true);return;} const media=require("./media-intent").intent(raw,Date.now()<session.until); if(media&&!pending&&!openingPage&&!speaker){pending=true;try{session.until=Date.now()+30000;if(media.query){media.query=musicWords.correct(media.query);{try{const ids=await require("./media-results").results(media.query);if(!ids.length)throw Error("No videos");mediaIds=ids;mediaIndex=0;if(!w.isDestroyed())w.webContents.send("jiwa:transcript","MEDIA_VIDEO "+ids[0]);notify("wake","Loading video: "+media.query);}catch{await web("YouTube par "+media.query);}}notify("wake","Media requested: "+media.query);speakReply("Searching YouTube for "+media.query,true);}else if(["resume","pause","play pause"].includes(media.control)){const result=await mediaAction(media.control==="play pause"?"toggle":media.control);notify(result.ok?"done":"error",result.ok?"Playback command sent":"No active media session");}else if(media.selection || (media.control==="next track" && mediaIds.length)){const index=media.selection?["first","second","third","fourth","fifth"].findIndex(x=>media.selection.toLowerCase().includes(x)):mediaIndex+1;if(index<0||index>=mediaIds.length){notify("error","Requested video not found. Search again.");}else{const url="https://www.youtube.com/watch?v="+mediaIds[index];if(!w.isDestroyed())w.webContents.send("jiwa:transcript","MEDIA_VIDEO "+mediaIds[index]);mediaIndex=index;notify("wake","Loading video "+(index+1));}}else if(media.control){await submitCommand(media.control);}}catch(e){notify("error",e.message);}finally{pending=false;}return;} const cmd = session.hear(raw, Date.now(), false); if (!cmd && !pending && !openingPage) { const question = session.question(raw); if (question) { pending = true; try { const c = require("./alex-cloud"); const d = await c.cloud("/chat", {message:question.slice(0,4000)}); if (!w.isDestroyed()) w.webContents.send("jiwa:transcript", "TRANSCRIPT " + d.answer); speakReply(d.answer,true); } catch(e) { notify("error",e.message); } finally { pending=false; } return; } }
+         if(!pending && !openingPage && showLocalHelp(raw)) return; const sw=raw.match(/^(?:hey (?:alex|ani) )?switch to (alex|ani)$/i); if(sw && (/^hey /i.test(raw)||Date.now()<session.until)){setPersona(sw[1].toLowerCase());speakReply("Hello, I am "+persona,true);return;} const media=require("./media-intent").intent(raw,Date.now()<session.until); if(media&&!pending&&!openingPage&&!speaker){pending=true;try{session.until=Date.now()+15000;if(media.query){media.query=musicWords.correct(media.query);{try{const ids=await require("./media-results").results(media.query);if(!ids.length)throw Error("No videos");mediaIds=ids;mediaIndex=0;if(!w.isDestroyed())w.webContents.send("jiwa:transcript","MEDIA_VIDEO "+ids[0]);notify("wake","Loading video: "+media.query);}catch{await web("YouTube par "+media.query);}}notify("wake","Media requested: "+media.query);speakReply("Searching YouTube for "+media.query,true);}else if(["resume","pause","play pause"].includes(media.control)){const result=await mediaAction(media.control==="play pause"?"toggle":media.control);notify(result.ok?"done":"error",result.ok?"Playback command sent":"No active media session");}else if(media.selection || (media.control==="next track" && mediaIds.length)){const index=media.selection?["first","second","third","fourth","fifth"].findIndex(x=>media.selection.toLowerCase().includes(x)):mediaIndex+1;if(index<0||index>=mediaIds.length){notify("error","Requested video not found. Search again.");}else{const url="https://www.youtube.com/watch?v="+mediaIds[index];if(!w.isDestroyed())w.webContents.send("jiwa:transcript","MEDIA_VIDEO "+mediaIds[index]);mediaIndex=index;notify("wake","Loading video "+(index+1));}}else if(media.control){await submitCommand(media.control);}}catch(e){notify("error",e.message);}finally{pending=false;}return;} const cmd = session.hear(raw, Date.now(), false); if (!cmd && !pending && !openingPage && request) {
+          pending=true;const token=++generation;session.until=0;clearTimeout(idle);
+          try{
+            const reply=await require("./voice-conversation").answer(request, q=>require("./alex-cloud").cloud("/chat",{message:q}));
+            if(token!==generation||listener!==child)return;
+            if(!w.isDestroyed())w.webContents.send("jiwa:transcript","VOICE_REPLY "+JSON.stringify({question:request,answer:reply}));
+            speakReply(reply,true,follow);
+          }finally{pending=false;}
+          return;
+        }
         if (!cmd) return;
         if (cmd === "stop") {
           chime("off");
@@ -210,7 +260,7 @@ function start(adapter) {
         }
         chime("on");
         wakeState = "awake";
-        idle = setTimeout(standby, 30000);
+        idle = setTimeout(standby, 15000);
         if (cmd === "help") {
           notify(
             "wake",
@@ -220,7 +270,7 @@ function start(adapter) {
         }
         if (cmd === "wake") {
           if(!w.isDestroyed())w.webContents.send("jiwa:transcript","ARMED_LOCAL");
-          notify("wake", "Listening for commands for 30 seconds");
+          notify("wake", "Listening for commands for 15 seconds");
           return;
         }
         if (pending || openingPage) {
@@ -309,25 +359,30 @@ function start(adapter) {
     if(!mediaIds.length||w.isDestroyed())return false;
     mediaIds=[];mediaIndex=0;w.webContents.send("jiwa:transcript","MEDIA_CLOSE");return true;
   }
-  let persona = "alex"; function setPersona(value) { persona=value==="ani"?"ani":"alex"; if(!w.isDestroyed())w.webContents.send("jiwa:transcript","PERSONA "+persona); return persona; } function speakReply(text, force = false) {
+  let voiceEchoUntil=0; let persona = "alex"; function setPersona(value) { persona=value==="ani"?"ani":"alex"; if(!w.isDestroyed())w.webContents.send("jiwa:transcript","PERSONA "+persona); return persona; } function speakReply(text, force = false, onFinished) {
     if ((!force && (!speak || listener)) || dictation || adapter.state().voice || !text)
       return;
     if (speaker) speaker.kill();
+    console.log("[voice TTS] reply:",text);
     const { SystemRoot, APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, PATH } =
       process.env;
     const p = (speaker = spawn(
       "E:/AlexAI/WakeEngine/Scripts/python.exe", ["-u", script("speak-neural.py")],
       {
-        env: { ...process.env, ALEX_PERSONA: persona },
+        env: { ...process.env, ALEX_PERSONA: persona, ALEX_TTS_PROBE:"1", ALEX_LANGUAGE: /[\u0900-\u097f]|\b(kya|kaise|batao|hota|hai|karo|lagade|gaana|subah|baje|boliye|paudhe)\b/i.test(text)?"hi":"en" },
         windowsHide: true,
-        stdio: ["pipe", "ignore", "ignore"],
+        stdio: ["pipe", "pipe", "pipe"],
       },
     ));
+    p.stdout.on("data",d=>console.log("[voice TTS]",String(d).trim()));
+    p.stderr.on("data",d=>console.log("[voice TTS error]",String(d).trim()));
     p.on("error", () => notify("error", "Speech unavailable"));
     p.on("exit", (code) => {
       if (speaker === p) {
-        speaker = null;
+        speaker = null;voiceEchoUntil=Date.now()+500;
+        console.log("[voice TTS] exit",code);
         if (code) notify("error", "Windows speech could not play");
+        if(onFinished)onFinished();
       }
     });
     p.stdin.on("error", () => {});

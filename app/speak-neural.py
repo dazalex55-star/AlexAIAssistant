@@ -19,7 +19,7 @@ def play(file):
             time.sleep(.03)
     finally:cmd("close alexvoice")
 def reply(text,male,prepare=False):
-    hi=any("\u0900"<=c<="\u097f" for c in text)
+    hi=os.environ.get("ALEX_LANGUAGE")=="hi" or any("\u0900"<=c<="\u097f" for c in text)
     voice=("hi-IN-MadhurNeural" if hi else "en-IN-PrabhatNeural") if male else ("hi-IN-SwaraNeural" if hi else "en-IN-NeerjaNeural")
     cached=ROOT/(voice+"-"+str(FIXED.index(text))+".mp3") if text in FIXED else None
     if cached and cached.is_file() and cached.stat().st_size>500:

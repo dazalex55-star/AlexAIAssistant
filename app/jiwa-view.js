@@ -37,7 +37,7 @@ function mode() {
   const live = $("mode").value === "live";
   $("modeInfo").textContent = live
     ? 'Say "Hey '+name+'"'
-    : "Only the listed commands run. No cloud audio. After 30 seconds of silence, say Hey "+name+" again.";
+    : "Only the listed commands run. No cloud audio. After 15 seconds of silence, say Hey "+name+" again.";
 }
 function paintUpdate(d) {
   const { phase, version, percent } = d.update || {};
@@ -203,7 +203,7 @@ function paint(d) {
               : wake
                 ? d.wake === "armed"
                   ? "Wake to start AI voice and screen sharing."
-                  : "Follow up within 30 seconds without repeating Hey "+name+"."
+                  : "Follow up within 15 seconds without repeating Hey "+name+"."
                 : "Type a command or use the microphone.";
   $("wave").classList.toggle("active", !!(listening || d.active || lab));
   const micModel =
@@ -276,6 +276,8 @@ const micMeter=$("inputPeak"),micStats=$("micStats");
 $("enableLocalMic").onclick=()=>action(current.wake && current.wake!=="off"?"wake-off":"enable-local-mic");
 $("testInput").onclick=()=>{micMax=micSamples=0;$("micResult").textContent="Listening for 5 seconds...";setTimeout(()=>$("micResult").textContent=micSamples?"Peak "+micMax+"%":"No listener data",5000);};
 pilot.transcript((s) => {
+  if(s.startsWith("VOICE_REPLY ")){const d=JSON.parse(s.slice(12));for(const id of ["sideMessages","alexHistory"]){const h=$(id);if(!h)continue;if(h.textContent==="Start a conversation")h.textContent="";for(const [cls,value] of [["alex-user",d.question],["alex-reply",d.answer]]){const el=document.createElement("div");el.className=cls;el.textContent=value;h.append(el);}h.scrollTop=h.scrollHeight;}return;}
+
   if(s.startsWith("AGENT_GOAL ")){tab("agent");$("agentGoal").value=s.slice(11);$("agentPlan").click();return;}
   if(s==="NOTE_DELETE"){tab("notes");deleteNote();return;}
   if(s.startsWith("NOTE_SAVE ")){noteId=null;saveNote(s.slice(10));tab("notes");return;}

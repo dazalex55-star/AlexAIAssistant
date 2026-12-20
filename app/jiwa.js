@@ -177,6 +177,8 @@ function start(adapter) {
         if (!/^(?:hey|hi|hello|okay|ok) (?:alex|ani)\b/i.test(line.slice(6)) && Date.now() >= session.until && !(speaker && /^(stop|stop speaking|chup ho jao|bas karo)$/i.test(line.slice(6).trim()))) return; notify("wake", "Mic heard: " + line.slice(6));
         const raw = line.slice(6).trim();
         const request=raw.replace(/^(?:hey|hi|hello|okay|ok) (?:alex|ani)\s*/i,"");
+        if(!pending && /^agent\s+/i.test(request)){w.webContents.send("jiwa:transcript","AGENT_GOAL "+request.replace(/^agent\s+/i,""));speakReply("Review the agent plan on screen.",true);return;}
+
         if(!pending && !openingPage && /^(?:note likho|take a note)\s+|weather|aaj ki news sunao|news batao|latest news|^delete note$|^note delete karo$|^study hub/i.test(request)){
           pending=true;try{if(/^(?:delete note|note delete karo)$/i.test(request)){w.webContents.send("jiwa:transcript","NOTE_DELETE");speakReply("Select a note and confirm deletion.",true);}else if(/^(?:note likho|take a note)\s+/i.test(request)){w.webContents.send("jiwa:transcript","NOTE_SAVE "+request.replace(/^(?:note likho|take a note)\s+/i,""));speakReply("Note saved locally",true);}
           else if(/weather/i.test(request)){const d=await require("./alex-cloud").weather(request.match(/weather\s+(?:in|for)\s+(.+)/i)?.[1]||"local");speakReply(d.city+": "+d.temperature_2m+" degrees Celsius, humidity "+d.relative_humidity_2m+" percent.",true);}
@@ -588,7 +590,7 @@ function start(adapter) {
       e.senderFrame !== w.webContents.mainFrame
     )
       return;
-    if(op==="alex-news"){try{const result=await require("./alex-news").readout(data?.region||data,data?.language||"en");speakReply(result.speech,true);return result;}catch(e){return {error:e.message};}}
+    if(op==="agent-speak"){speakReply(String(data).slice(0,500),true);return {ok:true};} if(op==="agent-study"){try{return await require("./alex-cloud").cloud("/chat",{message:"Explain this study topic accurately, with a concise summary: "+String(data).slice(0,1000)});}catch(e){return {error:e.message};}} if(op==="alex-news"){try{const result=await require("./alex-news").readout(data?.region||data,data?.language||"en");speakReply(result.speech,true);return result;}catch(e){return {error:e.message};}}
     if(op==="alex-chat"){const answer=require("./alex-local-support")(data);if(answer){speakReply(answer,true);return {answer};}}
     if(op==="music-words-read")return musicWords.read();
     if(op==="music-words-save")return musicWords.save(data);

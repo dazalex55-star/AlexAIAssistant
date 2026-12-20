@@ -275,6 +275,7 @@ const micMeter=$("inputPeak"),micStats=$("micStats");
 $("enableLocalMic").onclick=()=>action(current.wake && current.wake!=="off"?"wake-off":"enable-local-mic");
 $("testInput").onclick=()=>{micMax=micSamples=0;$("micResult").textContent="Listening for 5 seconds...";setTimeout(()=>$("micResult").textContent=micSamples?"Peak "+micMax+"%":"No listener data",5000);};
 pilot.transcript((s) => {
+  if(s.startsWith("AGENT_GOAL ")){tab("agent");$("agentGoal").value=s.slice(11);$("agentPlan").click();return;}
   if(s==="NOTE_DELETE"){tab("notes");deleteNote();return;}
   if(s.startsWith("NOTE_SAVE ")){noteId=null;saveNote(s.slice(10));tab("notes");return;}
   if(s.startsWith("PERSONA ")){action("state");return;}
@@ -473,6 +474,7 @@ function youtubeId(value){try{const u=new URL(value);if(u.protocol!=="https:")re
 {
  const player=$("localAudio"),files=$("localFiles"),title=$("localTitle");
  let tracks=[],index=-1,url;
+ function renderQueue(){const list=$("localQueue");list.replaceChildren();tracks.forEach((file,i)=>{const li=document.createElement("li"),b=document.createElement("button");b.textContent=(i===index?"Playing: ":"")+file.name;b.onclick=()=>select(i);li.append(b);list.append(li);});}
  function clearTrack(){
    player.pause();player.removeAttribute("src");player.load();
    if(url)URL.revokeObjectURL(url);url=null;
@@ -482,13 +484,13 @@ function youtubeId(value){try{const u=new URL(value);if(u.protocol!=="https:")re
    clearTrack();index=(n+tracks.length)%tracks.length;
    if($("ytPlayer").firstElementChild)$("ytStop").click();
    url=URL.createObjectURL(tracks[index]);player.src=url;
-   title.textContent=(index+1)+" / "+tracks.length+"   "+tracks[index].name;
+   title.textContent=(index+1)+" / "+tracks.length+"   "+tracks[index].name;renderQueue();
    player.play().catch(()=>{if(player.error)title.textContent="File unavailable. Try Next."});
  }
- files.onchange=()=>{if(!files.files.length)return;tracks=Array.from(files.files);select(0)};
+ files.onchange=()=>{if(!files.files.length)return;const empty=!tracks.length;tracks.push(...Array.from(files.files));files.value="";if(empty)select(0);else renderQueue()};
  $("localNext").onclick=()=>select(index+1);
  $("localPrev").onclick=()=>select(index-1);
- $("localClear").onclick=()=>{clearTrack();tracks=[];index=-1;files.value="";title.textContent="Choose songs from this PC"};
+ $("localClear").onclick=()=>{clearTrack();tracks=[];index=-1;files.value="";renderQueue();title.textContent="Choose songs from this PC"};
  player.onended=()=>{if(index+1<tracks.length)select(index+1)};
  window.addEventListener("pagehide",clearTrack);
 }
@@ -516,3 +518,7 @@ $("alexApple").onclick=()=>{$("alexAuthStatus").textContent="Apple OAuth require
 let localDevices=[];try{localDevices=JSON.parse(localStorage.getItem("alex-device-profiles")||"[]");}catch{}
 function renderLocalDevices(){const list=$("localDeviceList");list.replaceChildren();for(const d of localDevices){const card=document.createElement("article");card.textContent=d.name+" | "+d.room+" | "+d.kind+" | "+d.protocol+" | Not paired";const b=document.createElement("button");b.textContent="Remove profile";b.onclick=()=>{localDevices=localDevices.filter(x=>x.id!==d.id);localStorage.setItem("alex-device-profiles",JSON.stringify(localDevices));renderLocalDevices();};card.append(b);list.append(card);}}
 $("deviceAdd").onclick=()=>{const name=$("deviceName").value.trim();if(!name)return toast("Enter device name");localDevices.push({id:Date.now(),name,room:$("deviceRoom").value,kind:$("deviceKind").value,protocol:$("deviceProtocol").value});localStorage.setItem("alex-device-profiles",JSON.stringify(localDevices));$("deviceName").value="";renderLocalDevices();};renderLocalDevices();
+
+let agentPlan=[],agentBusy=false;
+$("agentPlan").onclick=()=>{if(agentBusy)return;const goal=$("agentGoal").value.trim();agentPlan=[];const study=goal.match(/(?:study|research|explain)\s+(.+?)(?=,|\band save\b|$)/i);if(study)agentPlan.push({kind:"study",label:"Generate study summary",arg:study[1]});if(study&&/save.*(?:note|summary)/i.test(goal))agentPlan.push({kind:"note",label:"Save generated summary to Notes"});const timer=goal.match(/(\d+)\s*[- ]?minute(?:s)?\s*(?:study\s*)?timer/i);if(timer&&Number(timer[1])>=1&&Number(timer[1])<=1440)agentPlan.push({kind:"timer",label:"Start "+timer[1]+" minute timer",arg:Number(timer[1])});if(/open youtube/i.test(goal))agentPlan.push({kind:"youtube",label:"Open YouTube player tab"});$("agentSteps").replaceChildren();for(const step of agentPlan){const p=document.createElement("p");p.textContent="Pending: "+step.label;$("agentSteps").append(p);}$("agentRun").disabled=!agentPlan.length;const info=document.createElement("p");info.textContent="Only listed actions will run. Unsupported requests, including room scenes and absolute volume, are not executed.";$("agentSteps").append(info);};
+$("agentRun").onclick=async()=>{if(agentBusy||!agentPlan.length)return;agentBusy=true;$("agentRun").disabled=$("agentPlan").disabled=true;let summary="",count=0;try{for(const [i,step] of agentPlan.entries()){const row=$("agentSteps").children[i];row.textContent="Running: "+step.label;try{if(step.kind==="study"){const d=await alexCall("agent-study",step.arg);if(d.error||!d.answer)throw Error(d.error||"No summary");summary=d.answer;}else if(step.kind==="note"){if(!summary)throw Error("No summary");noteId=null;saveNote(summary);}else if(step.kind==="timer"){$("alarmMinutes").value=step.arg;$("alarmStart").click();}else if(step.kind==="youtube"){tab("music");}row.textContent="Done: "+step.label;count++;}catch(e){row.textContent="Failed: "+e.message;break;}}await alexCall("agent-speak",count+" of "+agentPlan.length+" approved steps completed.");}finally{agentBusy=false;$("agentPlan").disabled=false;}};
